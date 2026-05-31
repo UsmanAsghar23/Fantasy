@@ -140,6 +140,28 @@ curl -X POST "http://localhost:8000/watchlist/PLAYER_UUID" -H "Authorization: Be
 
 Use **Authorize** in [Swagger UI](http://localhost:8000/docs) with `Bearer <jwt>` for watchlist routes.
 
+## Upload 5 — Web UI
+
+```bash
+cp apps/web/.env.local.example apps/web/.env.local
+# Set NEXT_PUBLIC_GOOGLE_CLIENT_ID (same as API GOOGLE_CLIENT_ID)
+# Ensure API .env has JWT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+
+cd apps/web
+npm install
+npm run dev
+```
+
+| Route | Description |
+|-------|-------------|
+| `/` | Landing with NFL/NBA shortcuts |
+| `/players` | Search + sport filter + pagination |
+| `/players/[id]` | Stats cards + game log table + add to watchlist |
+| `/login` | Google sign-in → API JWT |
+| `/watchlist` | Protected saved players (middleware) |
+
+Google OAuth authorized origins: `http://localhost:3000`.
+
 ## Roadmap
 
 | Upload | Status |
@@ -148,6 +170,6 @@ Use **Authorize** in [Swagger UI](http://localhost:8000/docs) with `Bearer <jwt>
 | 2 — Database | Done (local) |
 | 3 — ETL + player search API | Done (local) |
 | 4 — Auth + watchlist API | Done (local) |
-| 5 — Web UI | |
+| 5 — Web UI | Done (local) |
 | 6 — Analytics | |
 | 7 — Deploy + CI | |
