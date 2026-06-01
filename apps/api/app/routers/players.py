@@ -4,8 +4,9 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.schemas.analytics import PlayerAnalytics
 from app.schemas.player import PlayerDetail, PlayerListResponse
-from app.services import player_service
+from app.services import analytics_service, player_service
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -26,6 +27,21 @@ def search_players(
         q=q,
         page=page,
         page_size=page_size,
+    )
+
+
+@router.get("/{player_id}/analytics", response_model=PlayerAnalytics)
+def get_player_analytics(
+    player_id: UUID,
+    last_n: int = Query(default=5, ge=1, le=20),
+    chart_games: int = Query(default=10, ge=1, le=30),
+    db: Session = Depends(get_db),
+) -> PlayerAnalytics:
+    return analytics_service.get_player_analytics(
+        db,
+        player_id,
+        last_n=last_n,
+        chart_games=chart_games,
     )
 
 

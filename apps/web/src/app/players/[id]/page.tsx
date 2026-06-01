@@ -1,11 +1,12 @@
 "use client";
 
+import { PlayerAnalyticsPanel } from "@/components/player-analytics-panel";
 import { SportBadge } from "@/components/sport-badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
-import { ApiError, addToWatchlist, getPlayer } from "@/lib/api";
+import { ApiError, addToWatchlist, getPlayer, getPlayerAnalytics } from "@/lib/api";
 import { formatStatKey, pickDisplayStats } from "@/lib/stats-display";
-import type { PlayerDetail } from "@/types/api";
+import type { PlayerAnalytics, PlayerDetail } from "@/types/api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -15,21 +16,41 @@ export default function PlayerDetailPage() {
   const id = params.id as string;
   const { user } = useAuth();
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
+  const [analytics, setAnalytics] = useState<PlayerAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
+  const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [watchMsg, setWatchMsg] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setAnalyticsLoading(true);
     setError(null);
-    try {
-      const data = await getPlayer(id, 15);
+    setAnalyticsError(null);
+
+    const playerPromise = getPlayer(id, 15).then((data) => {
       setPlayer(data);
-    } catch (e) {
-      setError(e instanceof ApiError ? e.message : "Failed to load player");
-    } finally {
       setLoading(false);
-    }
+    }).catch((e) => {
+      setError(e instanceof ApiError ? e.message : "Failed to load player");
+      setLoading(false);
+    });
+
+    const analyticsPromise = getPlayerAnalytics(id, {
+      last_n: 5,
+      chart_games: 10,
+    }).then((data) => {
+      setAnalytics(data);
+      setAnalyticsLoading(false);
+    }).catch((e) => {
+      setAnalyticsError(
+        e instanceof ApiError ? e.message : "Failed to load analytics",
+      );
+      setAnalyticsLoading(false);
+    });
+
+    await Promise.all([playerPromise, analyticsPromise]);
   }, [id]);
 
   useEffect(() => {
@@ -100,7 +121,13 @@ export default function PlayerDetailPage() {
         <p className="mt-2 text-sm text-emerald-400">{watchMsg}</p>
       )}
 
-      {latestSeason && (
+      <PlayerAnalyticsPanel
+        analytics={analytics}
+        loading={analyticsLoading}
+        error={analyticsError}
+      />
+
+      {latestSeason ? (
         <section className="mt-10">
           <h2 className="text-lg font-semibold">
             Season {latestSeason.season} ({latestSeason.games_played} games)
@@ -118,6 +145,11 @@ export default function PlayerDetailPage() {
               </div>
             ))}
           </div>
+        </section>
+      ) : (
+        <section className="mt-10">
+          <h2 className="text-lg font-semibold">Season stats</h2>
+          <p className="mt-4 text-sm text-zinc-500">No season stats synced yet.</p>
         </section>
       )}
 

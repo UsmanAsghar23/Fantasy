@@ -1,5 +1,6 @@
 import { getToken } from "@/lib/token";
 import type {
+  PlayerAnalytics,
   PlayerDetail,
   PlayerListResponse,
   TokenResponse,
@@ -75,6 +76,19 @@ export function searchPlayers(params: {
 export function getPlayer(id: string, gameLogLimit = 10) {
   return request<PlayerDetail>(
     `/players/${id}?game_log_limit=${gameLogLimit}`,
+  );
+}
+
+export function getPlayerAnalytics(
+  id: string,
+  params?: { last_n?: number; chart_games?: number },
+) {
+  const search = new URLSearchParams();
+  if (params?.last_n) search.set("last_n", String(params.last_n));
+  if (params?.chart_games) search.set("chart_games", String(params.chart_games));
+  const qs = search.toString();
+  return request<PlayerAnalytics>(
+    `/players/${id}/analytics${qs ? `?${qs}` : ""}`,
   );
 }
 

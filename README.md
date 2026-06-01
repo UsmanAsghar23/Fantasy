@@ -2,174 +2,170 @@
 
 Multi-sport (NFL + NBA) fantasy analytics platform.
 
-- **Frontend:** Next.js (`apps/web`)
-- **Backend:** FastAPI (`apps/api`)
-- **Database:** PostgreSQL (Docker)
+| Layer | Stack |
+|-------|--------|
+| Frontend | Next.js 16, React, Tailwind |
+| Backend | FastAPI, SQLAlchemy, Alembic |
+| Database | PostgreSQL 16 |
+| Auth | Google OAuth → API JWT |
+| Deploy | Vercel (web), Docker (API), Neon/RDS (DB) |
 
-## Upload 1 — Local setup
-
-Scaffold only: Postgres via Docker, FastAPI `/health`, Next.js placeholder home.
-
-### Prerequisites
-
-- Docker Desktop
-- Node.js 20+ and npm
-- Python 3.12+
-
-### 1. Environment
+## Quick start (Docker)
 
 ```bash
 cp .env.example .env
-```
+# Edit JWT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 
-### 2. Start PostgreSQL
+make up
+# API: http://localhost:8000/docs
+# DB: localhost:5432
 
-```bash
-docker compose -f docker/docker-compose.yml up -d
-```
-
-### 3. API
-
-```bash
-cd apps/api
-python -m venv .venv
-source .venv/bin/activate   # Windows: .venv\Scripts\activate
+cd apps/api && python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-uvicorn app.main:app --reload --host 0.0.0.0 --port 8000
+python -m scripts.sync_stats --sport nfl --season 2024
+
+cp apps/web/.env.local.example apps/web/.env.local
+# Set NEXT_PUBLIC_GOOGLE_CLIENT_ID and NEXT_PUBLIC_API_URL=http://localhost:8000
+cd apps/web && npm install && npm run dev
+# Web: http://localhost:3000
 ```
-
-Health check: [http://localhost:8000/health](http://localhost:8000/health)
-
-### 4. Web
-
-```bash
-cd apps/web
-npm install
-npm run dev
-```
-
-App: [http://localhost:3000](http://localhost:3000)
 
 ## Project layout
 
 ```
 Fantasy/
 ├── apps/
-│   ├── api/          # FastAPI
-│   └── web/          # Next.js
+│   ├── api/                 # FastAPI + Alembic + ETL scripts
+│   └── web/                 # Next.js
 ├── docker/
-│   └── docker-compose.yml
+│   └── docker-compose.yml   # postgres + api
+├── .github/workflows/ci.yml
+├── Makefile
 └── README.md
 ```
 
-## Upload 2 — Database
+## API endpoints
 
-SQLAlchemy models and Alembic migrations live under `apps/api`. Requires Postgres running (step 2 above).
+| Method | Path | Auth |
+|--------|------|------|
+| GET | `/health` | No |
+| GET | `/players` | No |
+| GET | `/players/{id}` | No |
+| GET | `/players/{id}/analytics` | No |
+| POST | `/auth/sync` | No |
+| GET | `/auth/me` | Bearer |
+| GET | `/watchlist` | Bearer |
+| POST | `/watchlist/{player_id}` | Bearer |
+| DELETE | `/watchlist/{player_id}` | Bearer |
+
+## Local development (without Docker API)
+
+```bash
+docker compose -f docker/docker-compose.yml up -d postgres
+
+cd apps/api && source .venv/bin/activate
+pip install -r requirements.txt
+alembic upgrade head
+uvicorn app.main:app --reload --port 8000
+```
+
+## ETL
 
 ```bash
 cd apps/api
-source .venv/bin/activate
-pip install -r requirements.txt
-
-# From repo root, copy env if needed: cp .env.example .env
-alembic upgrade head
-```
-
-Verify tables:
-
-```bash
-docker exec -it fantasy-postgres psql -U fantasy -d fantasy -c "\dt"
-```
-
-Expected tables: `sports`, `users`, `teams`, `players`, `player_season_stats`, `player_game_logs`, `user_watchlists`. Seed rows: `nfl`, `nba` in `sports`.
-
-## Upload 3 — ETL and player API
-
-Sync data (requires Upload 2 migrations and Postgres running). NFL uses [nflverse](https://github.com/nflverse/nflverse-data) via `nflreadpy`; NBA uses [balldontlie](https://www.balldontlie.io/) (rate-limited — first sync can take several minutes).
-
-```bash
-cd apps/api
-source .venv/bin/activate
-pip install -r requirements.txt
-alembic upgrade head
-
-# One sport at a time (recommended)
 python -m scripts.sync_stats --sport nfl --season 2024
 python -m scripts.sync_stats --sport nba --season 2024
 ```
 
-Start the API and try:
+NBA sync uses [balldontlie](https://www.balldontlie.io/) and can take several minutes.
 
-- [http://localhost:8000/docs](http://localhost:8000/docs)
-- `GET /players?sport=nfl&q=mahomes`
-- `GET /players/{player_id}`
+## Auth setup
 
-## Upload 4 — Auth and watchlist API
+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → OAuth **Web client**
+2. Authorized JavaScript origins: `http://localhost:3000` (add production URL later)
+3. Copy credentials to root `.env` and `apps/web/.env.local`
 
-Configure Google OAuth (Web client) in [Google Cloud Console](https://console.cloud.google.com/apis/credentials). Authorized JavaScript origins: `http://localhost:3000`. Copy client ID/secret into `.env`:
+## Upload 7 — Deploy and CI
 
-```bash
-JWT_SECRET=your-long-random-secret
-GOOGLE_CLIENT_ID=....apps.googleusercontent.com
-GOOGLE_CLIENT_SECRET=...
-```
+### CI (GitHub Actions)
 
-**Flow:** The Next.js app (Upload 5) obtains a Google **ID token** and sends it to the API. The API verifies it, upserts the user, and returns a JWT.
+On push/PR to `main`:
 
-| Endpoint | Auth | Description |
-|----------|------|-------------|
-| `POST /auth/sync` | No | Body: `{ "id_token": "..." }` → JWT + user |
-| `GET /auth/me` | Bearer | Current user |
-| `GET /watchlist` | Bearer | Saved players |
-| `POST /watchlist/{player_id}` | Bearer | Add player |
-| `DELETE /watchlist/{player_id}` | Bearer | Remove player |
+- **API:** Ruff lint, pytest (Postgres service), migration check
+- **Web:** ESLint, `next build`
+- **Docker:** API image build
 
-**Test with curl** (replace tokens):
+Run locally:
 
 ```bash
-# After obtaining a Google ID token from your OAuth client:
-curl -X POST http://localhost:8000/auth/sync \
-  -H "Content-Type: application/json" \
-  -d '{"id_token": "GOOGLE_ID_TOKEN"}'
+# Create test DB once
+docker exec -it fantasy-postgres psql -U fantasy -c "CREATE DATABASE fantasy_test;"
 
-export TOKEN="your-jwt"
-curl http://localhost:8000/auth/me -H "Authorization: Bearer $TOKEN"
-curl http://localhost:8000/watchlist -H "Authorization: Bearer $TOKEN"
-curl -X POST "http://localhost:8000/watchlist/PLAYER_UUID" -H "Authorization: Bearer $TOKEN"
+make test-api   # or: cd apps/api && pytest
+make test-web
+make lint
 ```
 
-Use **Authorize** in [Swagger UI](http://localhost:8000/docs) with `Bearer <jwt>` for watchlist routes.
+### Deploy frontend (Vercel)
 
-## Upload 5 — Web UI
+1. Import repo; set **Root Directory** to `apps/web`
+2. Environment variables:
+
+| Variable | Example |
+|----------|---------|
+| `NEXT_PUBLIC_API_URL` | `https://api.yourdomain.com` |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `....apps.googleusercontent.com` |
+
+3. Add production URL to Google OAuth authorized origins
+
+### Deploy API (Docker)
+
+Build and run anywhere (Railway, Fly.io, ECS, etc.):
 
 ```bash
-cp apps/web/.env.local.example apps/web/.env.local
-# Set NEXT_PUBLIC_GOOGLE_CLIENT_ID (same as API GOOGLE_CLIENT_ID)
-# Ensure API .env has JWT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
-
-cd apps/web
-npm install
-npm run dev
+docker build -t fantasy-api apps/api
+docker run -p 8000:8000 \
+  -e DATABASE_URL=postgresql://user:pass@host:5432/fantasy \
+  -e JWT_SECRET=... \
+  -e GOOGLE_CLIENT_ID=... \
+  -e GOOGLE_CLIENT_SECRET=... \
+  -e CORS_ORIGINS=https://your-app.vercel.app \
+  fantasy-api
 ```
 
-| Route | Description |
-|-------|-------------|
-| `/` | Landing with NFL/NBA shortcuts |
-| `/players` | Search + sport filter + pagination |
-| `/players/[id]` | Stats cards + game log table + add to watchlist |
-| `/login` | Google sign-in → API JWT |
-| `/watchlist` | Protected saved players (middleware) |
+Or use `docker compose -f docker/docker-compose.yml up -d` with production `.env`.
 
-Google OAuth authorized origins: `http://localhost:3000`.
+### Database (production)
 
-## Roadmap
+Use managed Postgres ([Neon](https://neon.tech), AWS RDS, etc.). Set `DATABASE_URL` on the API. Run migrations once:
 
-| Upload | Status |
-|--------|--------|
-| 1 — Scaffold | Done |
-| 2 — Database | Done (local) |
-| 3 — ETL + player search API | Done (local) |
-| 4 — Auth + watchlist API | Done (local) |
-| 5 — Web UI | Done (local) |
-| 6 — Analytics | |
-| 7 — Deploy + CI | |
+```bash
+cd apps/api && alembic upgrade head
+```
+
+Schedule ETL via cron, GitHub Actions `workflow_dispatch`, or a worker:
+
+```bash
+python -m scripts.sync_stats --sport all --season 2024
+```
+
+### Production checklist
+
+- [ ] Strong `JWT_SECRET` (not the dev default)
+- [ ] `CORS_ORIGINS` set to your Vercel URL only
+- [ ] Google OAuth origins + redirect URIs include production domains
+- [ ] `DATABASE_URL` uses SSL in production
+- [ ] ETL cron for fresh stats
+- [ ] Secrets in platform env (Vercel/Railway), never committed
+
+## Feature roadmap (all uploads complete)
+
+| Upload | Feature |
+|--------|---------|
+| 1 | Monorepo scaffold |
+| 2 | Database schema |
+| 3 | ETL + player API |
+| 4 | Auth + watchlist API |
+| 5 | Web UI |
+| 6 | Analytics + charts |
+| 7 | CI + Docker + deploy docs |

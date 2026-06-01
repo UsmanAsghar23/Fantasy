@@ -30,7 +30,7 @@ def _team_lookup(db: Session) -> dict[str, Team]:
 
 def sync_nfl(db: Session, season: int) -> dict[str, int]:
     """Sync NFL teams, players, season stats, and weekly game logs via nflverse."""
-    teams_df = nfl.load_teams(seasons=[season])
+    teams_df = nfl.load_teams()
     for row in _rows(teams_df):
         abbr = str(row.get("team_abbr") or row.get("team") or "").upper()
         if not abbr:
