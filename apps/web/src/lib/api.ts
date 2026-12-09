@@ -1,6 +1,8 @@
 import { getToken } from "@/lib/token";
 import type {
+  CompareMetric,
   PlayerAnalytics,
+  PlayerComparison,
   PlayerDetail,
   PlayerListResponse,
   Position,
@@ -92,6 +94,17 @@ export function getPlayerAnalytics(
   return request<PlayerAnalytics>(
     `/players/${id}/analytics${qs ? `?${qs}` : ""}`,
   );
+}
+
+export function comparePlayers(
+  ids: string[],
+  params?: { metric?: CompareMetric; season?: number; last_n?: number },
+) {
+  const search = new URLSearchParams({ ids: ids.join(",") });
+  if (params?.metric) search.set("metric", params.metric);
+  if (params?.season) search.set("season", String(params.season));
+  if (params?.last_n) search.set("last_n", String(params.last_n));
+  return request<PlayerComparison>(`/players/compare?${search.toString()}`);
 }
 
 export function authSync(idToken: string) {

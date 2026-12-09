@@ -5,7 +5,7 @@ import { PlayerHeadshot } from "@/components/player-headshot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, searchPlayers } from "@/lib/api";
-import { POSITIONS, type PlayerSummary, type Position } from "@/types/api";
+import { MAX_COMPARE, POSITIONS, type PlayerSummary, type Position } from "@/types/api";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
@@ -18,6 +18,17 @@ function PlayersContent() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [selected, setSelected] = useState<string[]>([]);
+
+  function toggleSelected(id: string) {
+    setSelected((prev) =>
+      prev.includes(id)
+        ? prev.filter((x) => x !== id)
+        : prev.length < MAX_COMPARE
+          ? [...prev, id]
+          : prev,
+    );
+  }
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedQ(query.trim()), 300);
@@ -64,7 +75,7 @@ function PlayersContent() {
         </p>
       </div>
 
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-center">
         <Input
           placeholder="Search by name…"
           value={query}
@@ -83,6 +94,28 @@ function PlayersContent() {
             </Button>
           ))}
         </div>
+        <div className="flex items-center gap-2 sm:ml-auto">
+          {selected.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setSelected([])}
+              className="text-xs text-zinc-500 hover:text-zinc-300"
+            >
+              Clear
+            </button>
+          )}
+          {selected.length > 0 ? (
+            <Link href={`/compare?ids=${selected.join(",")}`}>
+              <Button size="sm" className="whitespace-nowrap">
+                Compare selected ({selected.length})
+              </Button>
+            </Link>
+          ) : (
+            <Button size="sm" className="whitespace-nowrap" disabled>
+              Compare selected (0)
+            </Button>
+          )}
+        </div>
       </div>
 
       {error && (
@@ -100,6 +133,9 @@ function PlayersContent() {
         <table className="w-full text-left text-sm">
           <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase tracking-wide text-zinc-500">
             <tr>
+              <th className="w-10 py-3 pl-4">
+                <span className="sr-only">Select to compare</span>
+              </th>
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Pos</th>
               <th className="px-4 py-3">Team</th>
@@ -109,13 +145,13 @@ function PlayersContent() {
           <tbody>
             {loading && items.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-12 text-center text-zinc-500">
+                <td colSpan={5} className="px-4 py-12 text-center text-zinc-500">
                   Loading…
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-12 text-center text-zinc-500">
+                <td colSpan={5} className="px-4 py-12 text-center text-zinc-500">
                   No players found. Run{" "}
                   <code className="text-zinc-400">python -m scripts.sync_stats</code> first.
                 </td>
@@ -126,6 +162,21 @@ function PlayersContent() {
                   key={p.id}
                   className="border-t border-zinc-800/80 hover:bg-zinc-900/50"
                 >
+                  <td className="py-2 pl-4">
+                    <input
+                      type="checkbox"
+                      checked={selected.includes(p.id)}
+                      disabled={!selected.includes(p.id) && selected.length >= MAX_COMPARE}
+                      onChange={() => toggleSelected(p.id)}
+                      className="h-4 w-4 accent-emerald-500 disabled:opacity-30"
+                      aria-label={`Select ${p.name} to compare`}
+                      title={
+                        !selected.includes(p.id) && selected.length >= MAX_COMPARE
+                          ? `Compare up to ${MAX_COMPARE} players`
+                          : undefined
+                      }
+                    />
+                  </td>
                   <td className="px-4 py-2">
                     <div className="flex items-center gap-3">
                       <PlayerHeadshot name={p.name} src={p.headshot_url} />

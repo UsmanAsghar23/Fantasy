@@ -18,11 +18,21 @@ METRIC_LABELS = {
     "fpts_ppr": "Fantasy points (PPR)",
     "fpts_half": "Fantasy points (half PPR)",
     "fpts_std": "Fantasy points (standard)",
+    "targets": "Targets",
+    "receptions": "Receptions",
+    "receiving_yards": "Receiving yards",
+    "carries": "Carries",
+    "rushing_yards": "Rushing yards",
+    "passing_yards": "Passing yards",
+    "passing_tds": "Passing TDs",
+    "rushing_tds": "Rushing TDs",
+    "receiving_tds": "Receiving TDs",
+    "fg_made": "Field goals made",
 }
 PRESET_BY_METRIC = {"fpts_ppr": "ppr", "fpts_half": "half", "fpts_std": "std"}
 
 
-def _to_float(value: object) -> float | None:
+def to_float(value: object) -> float | None:
     if value is None:
         return None
     try:
@@ -31,7 +41,7 @@ def _to_float(value: object) -> float | None:
         return None
 
 
-def _metric_label(key: str) -> str:
+def metric_label(key: str) -> str:
     return METRIC_LABELS.get(key, key.replace("_", " ").capitalize())
 
 
@@ -66,7 +76,7 @@ def get_player_analytics(
 
     chart_points: list[GameTrendPoint] = []
     for log in reversed(game_logs[:chart_games]):
-        val = _to_float(log.stats.get(metric))
+        val = to_float(log.stats.get(metric))
         if val is None:
             continue
         chart_points.append(
@@ -79,13 +89,13 @@ def get_player_analytics(
         )
 
     recent_values = [
-        v for log in game_logs[:last_n] if (v := _to_float(log.stats.get(metric))) is not None
+        v for log in game_logs[:last_n] if (v := to_float(log.stats.get(metric))) is not None
     ]
     rolling_average = round(mean(recent_values), 2) if recent_values else None
 
     season_average_per_game: float | None = None
     if latest_season and latest_season.games_played > 0:
-        season_total = _to_float(latest_season.stats.get(metric))
+        season_total = to_float(latest_season.stats.get(metric))
         if season_total is not None:
             season_average_per_game = round(season_total / latest_season.games_played, 2)
 
@@ -93,7 +103,7 @@ def get_player_analytics(
     if rolling_average is not None and season_average_per_game is not None:
         trend_vs_season = round(rolling_average - season_average_per_game, 2)
 
-    position_percentile, position_rank, position_total = _position_rank(
+    position_percentile, rank, position_total = position_rank(
         db,
         player=player,
         metric=metric,
@@ -104,22 +114,22 @@ def get_player_analytics(
         player_id=player.id,
         position=player.position,
         metric_key=metric,
-        metric_label=_metric_label(metric),
+        metric_label=metric_label(metric),
         last_n_games=last_n,
         rolling_average=rolling_average,
         season_average_per_game=season_average_per_game,
         trend_vs_season=trend_vs_season,
         position_percentile=position_percentile,
-        position_rank=position_rank,
+        position_rank=rank,
         position_total=position_total,
         chart_points=chart_points,
-        next_opponent=_next_opponent(
+        next_opponent=find_next_opponent(
             db, player=player, season=season, preset=PRESET_BY_METRIC.get(metric, "ppr")
         ),
     )
 
 
-def _position_rank(
+def position_rank(
     db: Session,
     *,
     player: Player,
@@ -142,7 +152,7 @@ def _position_rank(
 
     per_game: list[tuple[UUID, float]] = []
     for row in rows:
-        total = _to_float(row.stats.get(metric))
+        total = to_float(row.stats.get(metric))
         if total is None:
             continue
         per_game.append((row.player_id, total / row.games_played))
@@ -161,7 +171,7 @@ def _position_rank(
     return percentile, rank, len(values)
 
 
-def _next_opponent(
+def find_next_opponent(
     db: Session,
     *,
     player: Player,

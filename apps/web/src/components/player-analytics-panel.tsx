@@ -1,14 +1,9 @@
 "use client";
 
-import { PlayerTrendChart } from "@/components/player-trend-chart";
-import type { NextOpponent, PlayerAnalytics } from "@/types/api";
+import { TrendChart } from "@/components/trend-chart";
+import { ordinal } from "@/lib/utils";
+import type { NextOpponent, PlayerAnalytics, PlayerComparison } from "@/types/api";
 import { TrendingDown, TrendingUp } from "lucide-react";
-
-function ordinal(n: number): string {
-  const tens = n % 100;
-  if (tens >= 11 && tens <= 13) return `${n}th`;
-  return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
-}
 
 function matchupHint(next: NextOpponent, position: string | null): string | undefined {
   if (next.defense_rank == null || !position) return undefined;
@@ -38,10 +33,13 @@ function MetricCard({
 
 export function PlayerAnalyticsPanel({
   analytics,
+  seasonTrend,
   loading,
   error,
 }: {
   analytics: PlayerAnalytics | null;
+  /** Single-player comparison: the chart's week-by-week season. */
+  seasonTrend: PlayerComparison | null;
   loading: boolean;
   error: string | null;
 }) {
@@ -142,16 +140,26 @@ export function PlayerAnalyticsPanel({
         />
       </div>
 
-      <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900/30 p-4">
-        <p className="mb-4 text-sm font-medium text-zinc-400">
-          Last {analytics.chart_points.length} games
-        </p>
-        <PlayerTrendChart
-          points={analytics.chart_points}
-          seasonAverage={analytics.season_average_per_game}
-          metricLabel={analytics.metric_label}
-        />
-      </div>
+      {seasonTrend && seasonTrend.players[0] && (
+        <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900/30 p-4">
+          <p className="mb-4 text-sm font-medium text-zinc-400">
+            {seasonTrend.season} season by week · {seasonTrend.metric_label}
+          </p>
+          <TrendChart
+            series={[
+              {
+                id: seasonTrend.players[0].player_id,
+                name: seasonTrend.players[0].name,
+                points: seasonTrend.players[0].points,
+                average: seasonTrend.players[0].season_avg,
+              },
+            ]}
+            weeks={seasonTrend.weeks}
+            metricLabel={seasonTrend.metric_label}
+            defaultShowAverages
+          />
+        </div>
+      )}
     </section>
   );
 }

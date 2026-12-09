@@ -1,6 +1,9 @@
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+
+ScoringPreset = Literal["ppr", "half", "std"]
 
 
 class GoogleAuthRequest(BaseModel):
@@ -12,6 +15,10 @@ class UserOut(BaseModel):
     email: str
     name: str | None
     oauth_provider: str | None
+    default_scoring: ScoringPreset = Field(
+        default="ppr",
+        description="Scoring preset of the active fantasy connection; ppr when there is none",
+    )
 
     model_config = {"from_attributes": True}
 

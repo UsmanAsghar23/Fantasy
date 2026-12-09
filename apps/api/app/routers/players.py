@@ -5,8 +5,9 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.schemas.analytics import PlayerAnalytics
+from app.schemas.compare import CompareMetric, PlayerComparison
 from app.schemas.player import PlayerDetail, PlayerListResponse, Position
-from app.services import analytics_service, player_service
+from app.services import analytics_service, compare_service, player_service
 
 router = APIRouter(prefix="/players", tags=["players"])
 
@@ -27,6 +28,25 @@ def search_players(
         include_inactive=include_inactive,
         page=page,
         page_size=page_size,
+    )
+
+
+@router.get("/compare", response_model=PlayerComparison)
+def compare_players(
+    ids: str = Query(default="", description="1-4 comma-separated player ids"),
+    metric: CompareMetric = Query(default="fpts_ppr"),
+    season: int | None = Query(default=None, ge=1999, le=2100, description="Defaults to current"),
+    last_n: int | None = Query(
+        default=None, ge=1, le=18, description="Only the last N completed weeks"
+    ),
+    db: Session = Depends(get_db),
+) -> PlayerComparison:
+    return compare_service.compare_players(
+        db,
+        compare_service.parse_ids(ids),
+        metric=metric,
+        season=season,
+        last_n=last_n,
     )
 
 

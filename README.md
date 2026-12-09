@@ -47,13 +47,38 @@ Fantasy/
 |--------|------|------|
 | GET | `/health` | No |
 | GET | `/players?q=&position=&include_inactive=` | No |
+| GET | `/players/compare?ids=a,b[,c,d]&metric=&season=&last_n=` | No |
 | GET | `/players/{id}` | No |
 | GET | `/players/{id}/analytics?metric=fpts_ppr` | No |
 | POST | `/auth/sync` | No |
-| GET | `/auth/me` | Bearer |
+| GET | `/auth/me` (includes `default_scoring`) | Bearer |
 | GET | `/watchlist` | Bearer |
 | POST | `/watchlist/{player_id}` | Bearer |
 | DELETE | `/watchlist/{player_id}` | Bearer |
+
+### Compare players
+
+`GET /players/compare` takes 1–4 comma-separated player ids (anything else is a 400; an unknown
+id is a 404 naming it). `metric` is one of `fpts_ppr` (default), `fpts_half`, `fpts_std`,
+`targets`, `receptions`, `receiving_yards`, `carries`, `rushing_yards`, `passing_yards`,
+`passing_tds`, `rushing_tds`, `receiving_tds`, `fg_made`. `season` defaults to the current season;
+`last_n` keeps only the last N completed weeks.
+
+Each player gets one point per regular-season week with a `status`:
+
+- `played`: has a game log (`value` is null if the stat doesn't apply, e.g. receptions for a DST);
+- `bye`: their team has no game that week;
+- `dnp`: their team played, but they have no log;
+- `upcoming`: the game hasn't been played yet.
+
+Plus `season_avg` and `last3_avg` (per played game), position rank for the metric, bye week,
+injury status, and the next opponent with its rank vs the player's position. Statuses use the
+player's current team, so a mid-season trade can show the old team's weeks as `dnp`.
+
+In the web app, `/compare?ids=a,b,c&metric=fpts_half&season=2025&last_n=5` keeps all state in the
+URL, so links are shareable. Players can be added from the search box (max 4), the "Compare"
+button on a player page, or the checkboxes on the players list. The metric defaults to the
+signed-in user's `default_scoring` (always `ppr` until fantasy league connections exist).
 
 ## Local development (without Docker API)
 

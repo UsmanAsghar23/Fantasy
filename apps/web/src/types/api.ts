@@ -74,11 +74,69 @@ export interface PlayerAnalytics {
   next_opponent: NextOpponent | null;
 }
 
+export const COMPARE_METRICS = [
+  { key: "fpts_ppr", label: "Fantasy points (PPR)" },
+  { key: "fpts_half", label: "Fantasy points (half PPR)" },
+  { key: "fpts_std", label: "Fantasy points (standard)" },
+  { key: "targets", label: "Targets" },
+  { key: "receptions", label: "Receptions" },
+  { key: "receiving_yards", label: "Receiving yards" },
+  { key: "carries", label: "Carries" },
+  { key: "rushing_yards", label: "Rushing yards" },
+  { key: "passing_yards", label: "Passing yards" },
+  { key: "passing_tds", label: "Passing TDs" },
+  { key: "rushing_tds", label: "Rushing TDs" },
+  { key: "receiving_tds", label: "Receiving TDs" },
+  { key: "fg_made", label: "Field goals made" },
+] as const;
+export type CompareMetric = (typeof COMPARE_METRICS)[number]["key"];
+export const MAX_COMPARE = 4;
+
+export type WeekStatus = "played" | "bye" | "dnp" | "upcoming";
+
+export interface ComparePoint {
+  week: number;
+  value: number | null;
+  opponent: string | null;
+  home_away: "H" | "A" | null;
+  status: WeekStatus;
+}
+
+export interface ComparePlayer {
+  player_id: string;
+  name: string;
+  position: string | null;
+  team: string | null;
+  headshot_url: string | null;
+  bye_week: number | null;
+  injury_status: string | null;
+  points: ComparePoint[];
+  season_avg: number | null;
+  last3_avg: number | null;
+  position_rank: number | null;
+  position_total: number | null;
+  next_opponent: string | null;
+  /** 1 = fewest fantasy points allowed to this position (toughest matchup). */
+  next_opponent_rank_vs_pos: number | null;
+}
+
+export interface PlayerComparison {
+  season: number;
+  current_season: number;
+  metric: CompareMetric;
+  metric_label: string;
+  weeks: number[];
+  players: ComparePlayer[];
+}
+
+export type ScoringPreset = "ppr" | "half" | "std";
+
 export interface User {
   id: string;
   email: string;
   name: string | null;
   oauth_provider: string | null;
+  default_scoring: ScoringPreset;
 }
 
 export interface TokenResponse {

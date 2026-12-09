@@ -5,9 +5,16 @@ import { PlayerAnalyticsPanel } from "@/components/player-analytics-panel";
 import { PlayerHeadshot } from "@/components/player-headshot";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
-import { ApiError, addToWatchlist, getPlayer, getPlayerAnalytics } from "@/lib/api";
+import {
+  ApiError,
+  addToWatchlist,
+  comparePlayers,
+  getPlayer,
+  getPlayerAnalytics,
+} from "@/lib/api";
 import { formatStat, statKeysFor, statLabel } from "@/lib/stats-display";
-import type { PlayerAnalytics, PlayerDetail } from "@/types/api";
+import type { PlayerAnalytics, PlayerComparison, PlayerDetail } from "@/types/api";
+import { GitCompareArrows } from "lucide-react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
@@ -18,6 +25,7 @@ export default function PlayerDetailPage() {
   const { user } = useAuth();
   const [player, setPlayer] = useState<PlayerDetail | null>(null);
   const [analytics, setAnalytics] = useState<PlayerAnalytics | null>(null);
+  const [seasonTrend, setSeasonTrend] = useState<PlayerComparison | null>(null);
   const [loading, setLoading] = useState(true);
   const [analyticsLoading, setAnalyticsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,6 +42,10 @@ export default function PlayerDetailPage() {
     const playerPromise = getPlayer(id, 15).then((data) => {
       setPlayer(data);
       setLoading(false);
+      // Chart the season of the latest game log, so the offseason still shows last season.
+      comparePlayers([id], { season: data.recent_game_logs[0]?.season })
+        .then(setSeasonTrend)
+        .catch(() => setSeasonTrend(null));
     }).catch((e) => {
       setError(e instanceof ApiError ? e.message : "Failed to load player");
       setLoading(false);
@@ -117,13 +129,21 @@ export default function PlayerDetailPage() {
             </p>
           </div>
         </div>
-        {user ? (
-          <Button onClick={handleAddWatchlist}>Add to watchlist</Button>
-        ) : (
-          <Link href={`/login?next=/players/${id}`}>
-            <Button variant="outline">Sign in to save</Button>
+        <div className="flex flex-wrap gap-2">
+          <Link href={`/compare?ids=${id}`}>
+            <Button variant="outline">
+              <GitCompareArrows className="mr-2 h-4 w-4" />
+              Compare
+            </Button>
           </Link>
-        )}
+          {user ? (
+            <Button onClick={handleAddWatchlist}>Add to watchlist</Button>
+          ) : (
+            <Link href={`/login?next=/players/${id}`}>
+              <Button variant="outline">Sign in to save</Button>
+            </Link>
+          )}
+        </div>
       </div>
       {watchMsg && (
         <p className="mt-2 text-sm text-emerald-400">{watchMsg}</p>
@@ -131,6 +151,7 @@ export default function PlayerDetailPage() {
 
       <PlayerAnalyticsPanel
         analytics={analytics}
+        seasonTrend={seasonTrend}
         loading={analyticsLoading}
         error={analyticsError}
       />

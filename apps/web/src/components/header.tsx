@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 
 const nav = [
   { href: "/players", label: "Players" },
+  { href: "/compare", label: "Compare" },
   { href: "/watchlist", label: "Watchlist" },
 ];
 
