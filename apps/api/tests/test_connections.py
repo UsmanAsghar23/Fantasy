@@ -258,11 +258,8 @@ def test_targets_replace_watchlist(client, db_session):
 def test_my_team_empty_without_connection(client, db_session):
     _, headers = _auth(client, db_session)
     body = client.get("/me/team", headers=headers).json()
-    assert body == {
-        "connection": None,
-        "metric": "fpts_ppr",
-        "starters": [],
-        "bench": [],
-        "ir": [],
-        "taxi": [],
-    }
+    assert body["connection"] is None
+    assert body["metric"] == "fpts_ppr"
+    assert body["starters"] == body["bench"] == body["ir"] == body["taxi"] == []
+    assert body["start_sit"] == []
+    assert "guide" in body["start_sit_disclaimer"].lower()

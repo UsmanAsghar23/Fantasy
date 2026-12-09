@@ -1,7 +1,7 @@
 """Read-only client for Sleeper's public API (https://docs.sleeper.com). No auth needed."""
 
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
 
 import httpx
 
@@ -10,6 +10,8 @@ TIMEOUT_SECONDS = 15
 
 # Lineup slots that aren't starting spots.
 NON_STARTER_SLOTS = {"BN", "IR", "TAXI"}
+
+TrendingType = Literal["add", "drop"]
 
 
 class SleeperError(Exception):
@@ -49,6 +51,12 @@ class SleeperRoster:
 
     def is_owned_by(self, user_id: str) -> bool:
         return self.owner_id == user_id or user_id in self.co_owners
+
+
+@dataclass(frozen=True)
+class SleeperTrendingPlayer:
+    player_id: str
+    count: int
 
 
 def scoring_preset(scoring_settings: dict[str, Any] | None) -> str:
@@ -140,3 +148,27 @@ class SleeperClient:
     def get_league_users(self, league_id: str) -> dict[str, dict[str, Any]]:
         """user_id -> user, used for team names (metadata.team_name)."""
         return {str(u["user_id"]): u for u in self._get(f"/league/{league_id}/users") or []}
+
+    def get_trending(
+        self,
+        kind: TrendingType,
+        *,
+        lookback_hours: int = 24,
+        limit: int = 25,
+    ) -> list[SleeperTrendingPlayer]:
+        path = (
+            f"/players/nfl/trending/{kind}"
+            f"?lookback_hours={int(lookback_hours)}&limit={int(limit)}"
+        )
+        body = self._get(path) or []
+        out: list[SleeperTrendingPlayer] = []
+        for row in body:
+            pid = row.get("player_id")
+            if pid in (None, ""):
+                continue
+            try:
+                count = int(row.get("count") or 0)
+            except (TypeError, ValueError):
+                count = 0
+            out.append(SleeperTrendingPlayer(player_id=str(pid), count=count))
+        return out

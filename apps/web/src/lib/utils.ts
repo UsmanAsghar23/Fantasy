@@ -10,3 +10,11 @@ export function ordinal(n: number): string {
   if (tens >= 11 && tens <= 13) return `${n}th`;
   return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
 }
+
+/** Defense rank vs position: 1 = toughest (fewest pts allowed). */
+export function matchupRankClass(rank: number | null | undefined): string {
+  if (rank == null) return "text-zinc-400";
+  if (rank <= 8) return "text-red-400";
+  if (rank >= 25) return "text-emerald-400";
+  return "text-amber-400";
+}

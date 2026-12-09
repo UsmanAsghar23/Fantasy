@@ -2,6 +2,7 @@ import { getToken } from "@/lib/token";
 import type {
   CompareMetric,
   Connection,
+  DefenseVsPositionResponse,
   EspnTeamsResponse,
   MyTeam,
   PlayerAnalytics,
@@ -10,10 +11,12 @@ import type {
   PlayerListResponse,
   PlayerSummary,
   Position,
+  ScoringPreset,
   SleeperLookupResponse,
   SyncResult,
   TargetsResponse,
   TokenResponse,
+  TrendingResponse,
 } from "@/types/api";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -217,6 +220,26 @@ export function activateConnection(connectionId: string) {
 export function deleteConnection(connectionId: string) {
   return request<void>(`/connections/${connectionId}`, {
     method: "DELETE",
+    auth: true,
+  });
+}
+
+export function getDefenseVsPosition(position: string, scoring: ScoringPreset = "ppr") {
+  const params = new URLSearchParams({ position, scoring });
+  return request<DefenseVsPositionResponse>(
+    `/matchups/defense-vs-position?${params}`,
+  );
+}
+
+export function getTrending(opts: {
+  type?: "add" | "drop";
+  availableOnly?: boolean;
+  position?: string;
+} = {}) {
+  const params = new URLSearchParams();
+  params.set("type", opts.type ?? "add");
+  if (opts.availableOnly) params.set("available_only", "true");
+  return request<TrendingResponse>(`/waivers/trending?${params}`, {
     auth: true,
   });
 }

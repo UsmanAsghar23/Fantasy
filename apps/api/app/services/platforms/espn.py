@@ -176,6 +176,44 @@ def list_teams(
     return name, teams
 
 
+@dataclass(frozen=True)
+class EspnLeagueRostered:
+    """Ids needed to mark players already on any roster in the league."""
+
+    espn_ids: frozenset[str]
+    dst_teams: frozenset[str]
+
+
+def list_league_rostered(
+    league_id: str | int,
+    year: int,
+    *,
+    espn_s2: str | None = None,
+    swid: str | None = None,
+    league_factory: LeagueFactory | None = None,
+) -> EspnLeagueRostered:
+    league = _open_league(
+        league_id,
+        year,
+        espn_s2=espn_s2,
+        swid=swid,
+        league_factory=league_factory or EspnLeague,
+    )
+    espn_ids: set[str] = set()
+    dst_teams: set[str] = set()
+    for team in getattr(league, "teams", []) or []:
+        for player in getattr(team, "roster", []) or []:
+            entry = _roster_player(player)
+            if entry.position == "D/ST":
+                if entry.pro_team:
+                    dst_teams.add(entry.pro_team.upper())
+            elif entry.espn_id:
+                espn_ids.add(entry.espn_id)
+    return EspnLeagueRostered(
+        espn_ids=frozenset(espn_ids), dst_teams=frozenset(dst_teams)
+    )
+
+
 def load_team_snapshot(
     league_id: str | int,
     year: int,

@@ -9,6 +9,7 @@ const nav = [
   { href: "/players", label: "Players" },
   { href: "/compare", label: "Compare" },
   { href: "/my-team", label: "My Team" },
+  { href: "/waivers", label: "Waivers" },
 ];
 
 export function Header() {

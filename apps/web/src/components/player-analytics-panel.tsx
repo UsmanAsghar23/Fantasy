@@ -1,16 +1,21 @@
 "use client";
 
 import { TrendChart } from "@/components/trend-chart";
-import { ordinal } from "@/lib/utils";
+import { cn, matchupRankClass, ordinal } from "@/lib/utils";
 import type { NextOpponent, PlayerAnalytics, PlayerComparison } from "@/types/api";
 import { TrendingDown, TrendingUp } from "lucide-react";
 
-function matchupHint(next: NextOpponent, position: string | null): string | undefined {
+function matchupHint(next: NextOpponent, position: string | null) {
   if (next.defense_rank == null || !position) return undefined;
   const total = next.rank_total ? ` of ${next.rank_total}` : "";
   const allowed =
     next.defense_fpts_allowed != null ? ` · ${next.defense_fpts_allowed} pts/g allowed` : "";
-  return `${ordinal(next.defense_rank)} toughest${total} vs ${position}${allowed}`;
+  return (
+    <span className={cn(matchupRankClass(next.defense_rank))}>
+      {ordinal(next.defense_rank)} toughest{total} vs {position}
+      {allowed}
+    </span>
+  );
 }
 
 function MetricCard({

@@ -2,7 +2,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import settings
-from app.routers import auth, connections, me, players
+from app.routers import auth, connections, matchups, me, players, waivers
 
 app = FastAPI(
     title="Fantasy Analytics API",
@@ -22,6 +22,8 @@ app.include_router(auth.router)
 app.include_router(players.router)
 app.include_router(connections.router)
 app.include_router(me.router)
+app.include_router(matchups.router)
+app.include_router(waivers.router)
 
 
 @app.get("/health")

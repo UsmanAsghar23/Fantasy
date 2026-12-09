@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
 import { ApiError, comparePlayers, searchPlayers } from "@/lib/api";
-import { cn, ordinal } from "@/lib/utils";
+import { cn, matchupRankClass, ordinal } from "@/lib/utils";
 import {
   COMPARE_METRICS,
   MAX_COMPARE,
@@ -356,7 +356,12 @@ function CompareContent() {
                         <>
                           {p.next_opponent}
                           {p.next_opponent_rank_vs_pos != null && (
-                            <span className="ml-1 text-xs text-zinc-500">
+                            <span
+                              className={cn(
+                                "ml-1 text-xs",
+                                matchupRankClass(p.next_opponent_rank_vs_pos),
+                              )}
+                            >
                               ({ordinal(p.next_opponent_rank_vs_pos)} toughest vs{" "}
                               {p.position})
                             </span>

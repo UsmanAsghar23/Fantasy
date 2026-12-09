@@ -218,6 +218,29 @@ export interface TeamPlayer {
   next_opponent_home_away: "H" | "A" | null;
   next_opponent_week: number | null;
   next_opponent_rank_vs_pos: number | null;
+  next_opponent_fpts_allowed?: number | null;
+  start_sit_score?: number | null;
+  start_sit_last3?: number | null;
+  start_sit_season?: number | null;
+  start_sit_matchup_adj?: number | null;
+}
+
+export interface StartSitSuggestion {
+  bench_player_id: string;
+  bench_name: string;
+  starter_player_id: string;
+  starter_name: string;
+  lineup_slot: string;
+  bench_score: number;
+  starter_score: number;
+  margin_pct: number;
+  message: string;
+  bench_last3: number;
+  bench_season: number;
+  bench_matchup_adj: number;
+  starter_last3: number;
+  starter_season: number;
+  starter_matchup_adj: number;
 }
 
 export interface MyTeam {
@@ -227,4 +250,47 @@ export interface MyTeam {
   bench: TeamPlayer[];
   ir: TeamPlayer[];
   taxi: TeamPlayer[];
+  start_sit: StartSitSuggestion[];
+  start_sit_disclaimer: string;
+}
+
+export interface TrendingPlayer {
+  player_id: string;
+  name: string;
+  position: string | null;
+  team: string | null;
+  headshot_url: string | null;
+  injury_status: string | null;
+  bye_week: number | null;
+  count: number;
+  season_avg: number | null;
+  last3_avg: number | null;
+  next_opponent: string | null;
+  next_opponent_rank_vs_pos: number | null;
+  rostered_in_league: boolean;
+}
+
+export interface TrendingResponse {
+  type: "add" | "drop";
+  lookback_hours: number;
+  season: number;
+  scoring: string;
+  attribution: string;
+  has_active_league: boolean;
+  items: TrendingPlayer[];
+}
+
+export interface DefenseVsPositionRow {
+  team: string;
+  position: string;
+  games: number;
+  fpts_allowed: number;
+  rank: number;
+}
+
+export interface DefenseVsPositionResponse {
+  season: number;
+  position: string;
+  scoring: string;
+  teams: DefenseVsPositionRow[];
 }

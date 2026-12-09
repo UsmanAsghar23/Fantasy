@@ -99,6 +99,18 @@ as `default_scoring`. Re-sync from the page or via the daily Docker scheduler (a
 sync). Former watchlist rows live in `user_targets` under Targets on My Team; `/watchlist`
 redirects there.
 
+### Decision tools
+
+- **Matchups** — `GET /matchups/defense-vs-position?position=WR&scoring=ppr` ranks all 32 defenses.
+  Next-opponent rank is colored on player pages, compare, My Team, and waivers (red = tough 1–8,
+  amber = middle, green = easy 25–32).
+- **Start/sit** — My Team shows a transparent guide score
+  (`0.5×last3 + 0.3×season + 0.2×matchup-adjusted`) and “Consider starting X over Y” when an
+  eligible bench player beats a starter by ≥ 10% (FLEX / SUPER_FLEX aware). Bye and Out/IR score 0.
+- **Waivers** — `/waivers` lists Sleeper trending adds/drops (cached 1 hour). With an active
+  league, “Available in your league” hides players already rostered (Sleeper league rosters or
+  ESPN full-league rosters). Attribution: “Trending data from Sleeper”.
+
 ## Local development (without Docker API)
 
 ```bash

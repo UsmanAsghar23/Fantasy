@@ -21,25 +21,44 @@ import {
   sleeperLookup,
   syncConnection,
 } from "@/lib/api";
-import { cn, ordinal } from "@/lib/utils";
+import { cn, matchupRankClass, ordinal } from "@/lib/utils";
 import {
   MAX_COMPARE,
   type Connection,
   type EspnTeamsResponse,
   type MyTeam,
   type PlayerSummary,
+  type StartSitSuggestion,
   type TeamPlayer,
 } from "@/types/api";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 
-function matchupLabel(player: TeamPlayer): string {
-  if (!player.next_opponent) return "—";
+function MatchupCell({ player }: { player: TeamPlayer }) {
+  if (!player.next_opponent) return <span className="text-zinc-500">—</span>;
   const prefix = player.next_opponent_home_away === "A" ? "@ " : "vs ";
-  const base = `${prefix}${player.next_opponent}`;
-  if (player.next_opponent_rank_vs_pos == null || !player.position) return base;
-  return `${base} · ${ordinal(player.next_opponent_rank_vs_pos)} toughest vs ${player.position}`;
+  return (
+    <span className="whitespace-nowrap">
+      {prefix}
+      {player.next_opponent}
+      {player.next_opponent_rank_vs_pos != null && player.position && (
+        <span className={cn("ml-1 text-xs", matchupRankClass(player.next_opponent_rank_vs_pos))}>
+          · {ordinal(player.next_opponent_rank_vs_pos)} toughest vs {player.position}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function scoreTooltip(player: TeamPlayer): string | undefined {
+  if (player.start_sit_score == null) return undefined;
+  return [
+    `Score ${player.start_sit_score}`,
+    `last3 ${player.start_sit_last3 ?? 0}`,
+    `season ${player.start_sit_season ?? 0}`,
+    `matchup-adj ${player.start_sit_matchup_adj ?? 0}`,
+  ].join(" · ");
 }
 
 function RosterSection({
@@ -68,6 +87,12 @@ function RosterSection({
               <th className="px-4 py-3">Slot</th>
               <th className="px-4 py-3 text-right whitespace-nowrap">Season avg</th>
               <th className="px-4 py-3 text-right whitespace-nowrap">Last 3</th>
+              <th
+                className="px-4 py-3 text-right whitespace-nowrap"
+                title="0.5×last3 + 0.3×season + 0.2×matchup-adjusted"
+              >
+                Guide
+              </th>
               <th className="px-4 py-3 text-right">Bye</th>
               <th className="px-4 py-3">Next</th>
             </tr>
@@ -107,8 +132,16 @@ function RosterSection({
                 <td className="px-4 py-2 text-zinc-400">{p.lineup_slot ?? p.slot}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{p.season_avg ?? "—"}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{p.last3_avg ?? "—"}</td>
+                <td
+                  className="px-4 py-2 text-right tabular-nums text-zinc-300"
+                  title={scoreTooltip(p)}
+                >
+                  {p.start_sit_score ?? "—"}
+                </td>
                 <td className="px-4 py-2 text-right tabular-nums">{p.bye_week ?? "—"}</td>
-                <td className="px-4 py-2 text-zinc-300 whitespace-nowrap">{matchupLabel(p)}</td>
+                <td className="px-4 py-2 text-zinc-300">
+                  <MatchupCell player={p} />
+                </td>
               </tr>
             ))}
           </tbody>
@@ -382,6 +415,40 @@ function EspnConnectForm({
         </ul>
       )}
     </div>
+  );
+}
+
+function StartSitSection({
+  suggestions,
+  disclaimer,
+}: {
+  suggestions: StartSitSuggestion[];
+  disclaimer: string;
+}) {
+  if (suggestions.length === 0) return null;
+  return (
+    <section className="mt-10">
+      <h2 className="text-lg font-semibold">Start / sit guide</h2>
+      <p className="mt-1 text-sm text-zinc-400">{disclaimer}</p>
+      <ul className="mt-4 space-y-3">
+        {suggestions.map((s) => (
+          <li
+            key={`${s.bench_player_id}-${s.starter_player_id}-${s.lineup_slot}`}
+            className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-4 py-3"
+            title={[
+              `${s.bench_name}: last3 ${s.bench_last3}, season ${s.bench_season}, matchup-adj ${s.bench_matchup_adj} → ${s.bench_score}`,
+              `${s.starter_name}: last3 ${s.starter_last3}, season ${s.starter_season}, matchup-adj ${s.starter_matchup_adj} → ${s.starter_score}`,
+            ].join("\n")}
+          >
+            <p className="font-medium text-emerald-300">{s.message}</p>
+            <p className="mt-1 text-xs text-zinc-500">
+              Guide {s.bench_score} vs {s.starter_score} (+{s.margin_pct}%) · hover for
+              components
+            </p>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }
 
@@ -712,6 +779,13 @@ export default function MyTeamPage() {
             players={team?.taxi ?? []}
             selected={selected}
             onToggle={toggleSelected}
+          />
+          <StartSitSection
+            suggestions={team?.start_sit ?? []}
+            disclaimer={
+              team?.start_sit_disclaimer ??
+              "Start/sit scores are a guide, not a projection."
+            }
           />
           {active.last_synced_at && (
             <p className="mt-4 text-xs text-zinc-500">
