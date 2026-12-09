@@ -1,3 +1,5 @@
+from app.models.defense_vs_position import DefenseVsPosition
+from app.models.game import Game
 from app.models.player import Player
 from app.models.player_game_log import PlayerGameLog
 from app.models.player_season_stat import PlayerSeasonStat
@@ -10,6 +12,8 @@ __all__ = [
     "Player",
     "PlayerSeasonStat",
     "PlayerGameLog",
+    "Game",
+    "DefenseVsPosition",
     "User",
     "UserWatchlist",
 ]

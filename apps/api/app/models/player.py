@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import ForeignKey, Index, String, UniqueConstraint
+from sqlalchemy import Boolean, ForeignKey, Index, String, UniqueConstraint, true
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -28,6 +28,14 @@ class Player(Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     position: Mapped[str | None] = mapped_column(String(20), nullable=True)
     status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    sleeper_id: Mapped[str | None] = mapped_column(String(32), unique=True, index=True)
+    espn_id: Mapped[str | None] = mapped_column(String(32), unique=True, index=True)
+    yahoo_id: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    headshot_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    injury_status: Mapped[str | None] = mapped_column(String(50), nullable=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=true(), index=True
+    )
 
     team: Mapped["Team | None"] = relationship(back_populates="players")
     season_stats: Mapped[list["PlayerSeasonStat"]] = relationship(

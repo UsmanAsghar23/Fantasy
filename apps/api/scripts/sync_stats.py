@@ -1,39 +1,36 @@
-"""CLI to sync NFL stats into PostgreSQL.
+"""CLI to sync NFL data (current + last season) into PostgreSQL.
 
 Usage (from apps/api with venv active):
   python -m scripts.sync_stats
-  python -m scripts.sync_stats --season 2025
+  python -m scripts.sync_stats --season 2025   # debugging override
 """
 
 import argparse
+import logging
 import sys
-from datetime import date
 
 from app.db.session import SessionLocal
 from app.services.sync.nfl_sync import sync_nfl
 
 
-def _default_season(today: date | None = None) -> int:
-    today = today or date.today()
-    return today.year if today.month >= 9 else today.year - 1
-
-
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync NFL player/team stats into the database")
+    parser = argparse.ArgumentParser(description="Sync NFL players and stats into the database")
     parser.add_argument(
         "--season",
         type=int,
         default=None,
-        help="Season year override (default: current NFL season)",
+        help="Override the current season (debugging only; default comes from Sleeper)",
     )
     args = parser.parse_args()
-    season = args.season or _default_season()
+    logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
     db = SessionLocal()
     try:
-        print(f"Syncing NFL season {season}...")
-        counts = sync_nfl(db, season)
-        print(f"  teams={counts['teams']} players={counts['players']}")
+        counts = sync_nfl(db, season=args.season)
+        print(f"Synced NFL seasons {counts.season} and {counts.season - 1}:")
+        for key, value in counts.as_dict().items():
+            if key != "season":
+                print(f"  {key}={value}")
         print("Done.")
     except Exception as exc:
         db.rollback()

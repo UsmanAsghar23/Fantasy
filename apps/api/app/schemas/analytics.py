@@ -1,13 +1,28 @@
-from datetime import date
+from datetime import datetime
 from uuid import UUID
 
 from pydantic import BaseModel, Field
 
 
 class GameTrendPoint(BaseModel):
-    game_date: date
-    opponent_abbreviation: str | None
+    season: int
+    week: int
+    opponent: str | None
     value: float
+
+
+class NextOpponent(BaseModel):
+    abbreviation: str
+    week: int
+    home_away: str = Field(description="H or A, from this player's side")
+    kickoff: datetime | None
+    defense_rank: int | None = Field(
+        description="Opponent's rank vs this position (1 = fewest fantasy points allowed)",
+    )
+    defense_fpts_allowed: float | None = Field(
+        description="Fantasy points per game the opponent allows to this position",
+    )
+    rank_total: int | None
 
 
 class PlayerAnalytics(BaseModel):
@@ -22,8 +37,9 @@ class PlayerAnalytics(BaseModel):
         description="Rolling avg minus season per-game avg (positive = recent uptick)",
     )
     position_percentile: float | None = Field(
-        description="Percentile vs same position (0-100)",
+        description="Percentile vs active players at the same position (0-100)",
     )
     position_rank: int | None = None
     position_total: int | None = None
     chart_points: list[GameTrendPoint]
+    next_opponent: NextOpponent | None = None

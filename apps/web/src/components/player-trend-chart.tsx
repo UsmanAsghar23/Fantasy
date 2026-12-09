@@ -16,7 +16,8 @@ interface ChartRow {
   label: string;
   value: number;
   opponent: string | null;
-  date: string;
+  season: number;
+  week: number;
 }
 
 export function PlayerTrendChart({
@@ -36,13 +37,14 @@ export function PlayerTrendChart({
     );
   }
 
+  const latestSeason = points[points.length - 1].season;
   const data: ChartRow[] = points.map((p) => ({
-    label: p.opponent_abbreviation
-      ? `vs ${p.opponent_abbreviation}`
-      : p.game_date.slice(5),
+    label:
+      p.season === latestSeason ? `W${p.week}` : `'${String(p.season).slice(2)} W${p.week}`,
     value: p.value,
-    opponent: p.opponent_abbreviation,
-    date: p.game_date,
+    opponent: p.opponent,
+    season: p.season,
+    week: p.week,
   }));
 
   return (
@@ -66,7 +68,9 @@ export function PlayerTrendChart({
             formatter={(value) => [value ?? 0, metricLabel]}
             labelFormatter={(_, payload) => {
               const row = payload[0]?.payload as ChartRow | undefined;
-              return row ? `${row.date}${row.opponent ? ` · vs ${row.opponent}` : ""}` : "";
+              return row
+                ? `${row.season} week ${row.week}${row.opponent ? ` · vs ${row.opponent}` : ""}`
+                : "";
             }}
           />
           {seasonAverage != null && (

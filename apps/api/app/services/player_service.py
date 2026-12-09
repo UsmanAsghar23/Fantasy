@@ -1,13 +1,14 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import func, select
+from sqlalchemy import Float, and_, func, select
 from sqlalchemy.orm import Session, joinedload
 
 from app.models.player import Player
 from app.models.player_game_log import PlayerGameLog
 from app.models.player_season_stat import PlayerSeasonStat
 from app.schemas.player import PlayerDetail, PlayerListResponse, PlayerSummary
+from app.services.season import current_season
 
 
 def _to_summary(player: Player) -> PlayerSummary:
@@ -17,6 +18,9 @@ def _to_summary(player: Player) -> PlayerSummary:
         position=player.position,
         team_abbreviation=player.team.abbreviation if player.team else None,
         status=player.status,
+        headshot_url=player.headshot_url,
+        injury_status=player.injury_status,
+        bye_week=player.team.bye_week if player.team else None,
     )
 
 
@@ -24,24 +28,36 @@ def list_players(
     db: Session,
     *,
     q: str | None,
+    position: str | None = None,
+    include_inactive: bool = False,
     page: int,
     page_size: int,
 ) -> PlayerListResponse:
     filters = []
+    if not include_inactive:
+        filters.append(Player.is_active.is_(True))
+    if position:
+        filters.append(Player.position == position)
     if q:
         filters.append(Player.name.ilike(f"%{q.strip()}%"))
 
-    base = (
-        select(Player)
-        .options(joinedload(Player.team))
-        .where(*filters)
-        .order_by(Player.name)
-    )
-
     total = db.scalar(select(func.count()).select_from(Player).where(*filters)) or 0
 
+    stmt = select(Player).options(joinedload(Player.team)).where(*filters)
+    if q:
+        stmt = stmt.order_by(Player.name)
+    else:
+        season_stat = and_(
+            PlayerSeasonStat.player_id == Player.id,
+            PlayerSeasonStat.season == current_season(db),
+        )
+        fpts_ppr = PlayerSeasonStat.stats["fpts_ppr"].astext.cast(Float)
+        stmt = stmt.outerjoin(PlayerSeasonStat, season_stat).order_by(
+            fpts_ppr.desc().nulls_last(), Player.name
+        )
+
     offset = (page - 1) * page_size
-    players = db.scalars(base.offset(offset).limit(page_size)).all()
+    players = db.scalars(stmt.offset(offset).limit(page_size)).all()
 
     return PlayerListResponse(
         items=[_to_summary(p) for p in players],
@@ -63,16 +79,17 @@ def get_player_detail(
     if not player:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
 
+    oldest_season = current_season(db) - 1
     season_stats = db.scalars(
         select(PlayerSeasonStat)
-        .where(PlayerSeasonStat.player_id == player_id)
+        .where(PlayerSeasonStat.player_id == player_id, PlayerSeasonStat.season >= oldest_season)
         .order_by(PlayerSeasonStat.season.desc())
     ).all()
 
     game_logs = db.scalars(
         select(PlayerGameLog)
-        .where(PlayerGameLog.player_id == player_id)
-        .order_by(PlayerGameLog.game_date.desc())
+        .where(PlayerGameLog.player_id == player_id, PlayerGameLog.season >= oldest_season)
+        .order_by(PlayerGameLog.season.desc(), PlayerGameLog.week.desc())
         .limit(game_log_limit)
     ).all()
 

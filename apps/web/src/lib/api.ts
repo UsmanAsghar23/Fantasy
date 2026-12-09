@@ -3,6 +3,7 @@ import type {
   PlayerAnalytics,
   PlayerDetail,
   PlayerListResponse,
+  Position,
   TokenResponse,
   WatchlistResponse,
 } from "@/types/api";
@@ -60,11 +61,13 @@ async function request<T>(
 
 export function searchPlayers(params: {
   q?: string;
+  position?: Position;
   page?: number;
   page_size?: number;
 }) {
   const search = new URLSearchParams();
   if (params.q) search.set("q", params.q);
+  if (params.position) search.set("position", params.position);
   if (params.page) search.set("page", String(params.page));
   if (params.page_size) search.set("page_size", String(params.page_size));
   const qs = search.toString();
@@ -79,9 +82,10 @@ export function getPlayer(id: string, gameLogLimit = 10) {
 
 export function getPlayerAnalytics(
   id: string,
-  params?: { last_n?: number; chart_games?: number },
+  params?: { metric?: string; last_n?: number; chart_games?: number },
 ) {
   const search = new URLSearchParams();
+  if (params?.metric) search.set("metric", params.metric);
   if (params?.last_n) search.set("last_n", String(params.last_n));
   if (params?.chart_games) search.set("chart_games", String(params.chart_games));
   const qs = search.toString();

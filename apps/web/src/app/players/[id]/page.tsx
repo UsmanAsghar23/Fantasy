@@ -1,10 +1,12 @@
 "use client";
 
+import { InjuryBadge } from "@/components/injury-badge";
 import { PlayerAnalyticsPanel } from "@/components/player-analytics-panel";
+import { PlayerHeadshot } from "@/components/player-headshot";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { ApiError, addToWatchlist, getPlayer, getPlayerAnalytics } from "@/lib/api";
-import { formatStatKey, pickDisplayStats } from "@/lib/stats-display";
+import { formatStat, statKeysFor, statLabel } from "@/lib/stats-display";
 import type { PlayerAnalytics, PlayerDetail } from "@/types/api";
 import Link from "next/link";
 import { useParams } from "next/navigation";
@@ -21,6 +23,7 @@ export default function PlayerDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [watchMsg, setWatchMsg] = useState<string | null>(null);
+  const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -86,7 +89,10 @@ export default function PlayerDetailPage() {
     );
   }
 
-  const latestSeason = player.season_stats[0];
+  const seasonStat =
+    player.season_stats.find((s) => s.season === selectedSeason) ?? player.season_stats[0];
+  const statKeys = statKeysFor(player.position);
+  const latestSeason = player.recent_game_logs[0]?.season;
 
   return (
     <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
@@ -98,12 +104,18 @@ export default function PlayerDetailPage() {
       </Link>
 
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold">{player.name}</h1>
-          <p className="mt-2 text-zinc-400">
-            {player.position ?? "—"} · {player.team_abbreviation ?? "Free agent"}
-            {player.status ? ` · ${player.status}` : ""}
-          </p>
+        <div className="flex items-center gap-4">
+          <PlayerHeadshot name={player.name} src={player.headshot_url} size={72} />
+          <div>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="text-3xl font-bold">{player.name}</h1>
+              <InjuryBadge status={player.injury_status} />
+            </div>
+            <p className="mt-2 text-zinc-400">
+              {player.position ?? "—"} · {player.team_abbreviation ?? "Free agent"}
+              {player.bye_week ? ` · Bye week ${player.bye_week}` : ""}
+            </p>
+          </div>
         </div>
         {user ? (
           <Button onClick={handleAddWatchlist}>Add to watchlist</Button>
@@ -123,23 +135,43 @@ export default function PlayerDetailPage() {
         error={analyticsError}
       />
 
-      {latestSeason ? (
+      {seasonStat ? (
         <section className="mt-10">
-          <h2 className="text-lg font-semibold">
-            Season {latestSeason.season} ({latestSeason.games_played} games)
-          </h2>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {pickDisplayStats(latestSeason.stats).map(([key, val]) => (
-              <div
-                key={key}
-                className="rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3"
-              >
-                <p className="text-xs uppercase tracking-wide text-zinc-500">
-                  {formatStatKey(key)}
-                </p>
-                <p className="mt-1 text-xl font-semibold tabular-nums">{val}</p>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">
+              {seasonStat.season} season ({seasonStat.games_played} games)
+            </h2>
+            {player.season_stats.length > 1 && (
+              <div className="flex gap-2">
+                {player.season_stats.map((s) => (
+                  <Button
+                    key={s.season}
+                    size="sm"
+                    variant={s.season === seasonStat.season ? "default" : "outline"}
+                    onClick={() => setSelectedSeason(s.season)}
+                  >
+                    {s.season}
+                  </Button>
+                ))}
               </div>
-            ))}
+            )}
+          </div>
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[...statKeys, "fpts_half", "fpts_std"]
+              .filter((key, i, keys) => keys.indexOf(key) === i)
+              .map((key) => (
+                <div
+                  key={key}
+                  className="rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3"
+                >
+                  <p className="text-xs uppercase tracking-wide text-zinc-500">
+                    {statLabel(key)}
+                  </p>
+                  <p className="mt-1 text-xl font-semibold tabular-nums">
+                    {formatStat(seasonStat.stats[key])}
+                  </p>
+                </div>
+              ))}
           </div>
         </section>
       ) : (
@@ -154,27 +186,36 @@ export default function PlayerDetailPage() {
         {player.recent_game_logs.length === 0 ? (
           <p className="mt-4 text-sm text-zinc-500">No game logs yet.</p>
         ) : (
-          <div className="mt-4 overflow-hidden rounded-xl border border-zinc-800">
+          <div className="mt-4 overflow-x-auto rounded-xl border border-zinc-800">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase text-zinc-500">
                 <tr>
-                  <th className="px-4 py-3">Date</th>
+                  <th className="px-4 py-3">Wk</th>
                   <th className="px-4 py-3">Opp</th>
-                  <th className="px-4 py-3">Stats</th>
+                  {statKeys.map((key) => (
+                    <th key={key} className="px-4 py-3 whitespace-nowrap text-right">
+                      {statLabel(key)}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {player.recent_game_logs.map((log, i) => (
-                  <tr key={`${log.game_date}-${i}`} className="border-t border-zinc-800/80">
-                    <td className="px-4 py-3 whitespace-nowrap text-zinc-300">
-                      {log.game_date}
+                {player.recent_game_logs.map((log) => (
+                  <tr key={`${log.season}-${log.week}`} className="border-t border-zinc-800/80">
+                    <td className="px-4 py-3 whitespace-nowrap text-zinc-300 tabular-nums">
+                      {log.season !== latestSeason ? `'${String(log.season).slice(2)} ` : ""}
+                      {log.week}
                     </td>
-                    <td className="px-4 py-3">{log.opponent_abbreviation ?? "—"}</td>
-                    <td className="px-4 py-3 text-zinc-400">
-                      {pickDisplayStats(log.stats, 5)
-                        .map(([k, v]) => `${formatStatKey(k)} ${v}`)
-                        .join(" · ") || "—"}
+                    <td className="px-4 py-3 whitespace-nowrap">
+                      {log.opponent_abbreviation
+                        ? `${log.home_away === "A" ? "@ " : ""}${log.opponent_abbreviation}`
+                        : "—"}
                     </td>
+                    {statKeys.map((key) => (
+                      <td key={key} className="px-4 py-3 text-right tabular-nums text-zinc-300">
+                        {formatStat(log.stats[key])}
+                      </td>
+                    ))}
                   </tr>
                 ))}
               </tbody>

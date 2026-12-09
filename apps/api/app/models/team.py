@@ -1,6 +1,6 @@
 import uuid
 
-from sqlalchemy import String, UniqueConstraint
+from sqlalchemy import Integer, String, UniqueConstraint
 from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -19,5 +19,6 @@ class Team(Base):
     external_id: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(120), nullable=False)
     abbreviation: Mapped[str] = mapped_column(String(10), nullable=False)
+    bye_week: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     players: Mapped[list["Player"]] = relationship(back_populates="team")

@@ -1,9 +1,15 @@
+export const POSITIONS = ["QB", "RB", "WR", "TE", "K", "DST"] as const;
+export type Position = (typeof POSITIONS)[number];
+
 export interface PlayerSummary {
   id: string;
   name: string;
   position: string | null;
   team_abbreviation: string | null;
   status: string | null;
+  headshot_url: string | null;
+  injury_status: string | null;
+  bye_week: number | null;
 }
 
 export interface SeasonStat {
@@ -13,8 +19,11 @@ export interface SeasonStat {
 }
 
 export interface GameLog {
-  game_date: string;
+  season: number;
+  week: number;
+  season_type: string;
   opponent_abbreviation: string | null;
+  home_away: "H" | "A" | null;
   stats: Record<string, unknown>;
 }
 
@@ -32,9 +41,21 @@ export interface PlayerListResponse {
 }
 
 export interface GameTrendPoint {
-  game_date: string;
-  opponent_abbreviation: string | null;
+  season: number;
+  week: number;
+  opponent: string | null;
   value: number;
+}
+
+export interface NextOpponent {
+  abbreviation: string;
+  week: number;
+  home_away: "H" | "A";
+  kickoff: string | null;
+  /** 1 = fewest fantasy points allowed to this position (toughest matchup). */
+  defense_rank: number | null;
+  defense_fpts_allowed: number | null;
+  rank_total: number | null;
 }
 
 export interface PlayerAnalytics {
@@ -50,6 +71,7 @@ export interface PlayerAnalytics {
   position_rank: number | null;
   position_total: number | null;
   chart_points: GameTrendPoint[];
+  next_opponent: NextOpponent | null;
 }
 
 export interface User {

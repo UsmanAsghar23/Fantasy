@@ -2,32 +2,24 @@ from statistics import mean
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.models.defense_vs_position import DefenseVsPosition
+from app.models.game import Game
 from app.models.player import Player
 from app.models.player_game_log import PlayerGameLog
 from app.models.player_season_stat import PlayerSeasonStat
-from app.schemas.analytics import GameTrendPoint, PlayerAnalytics
+from app.schemas.analytics import GameTrendPoint, NextOpponent, PlayerAnalytics
+from app.services.season import current_season
 
-NFL_METRIC_KEYS = [
-    "fantasy_points_ppr",
-    "fantasy_points",
-    "passing_yards",
-    "rushing_yards",
-    "receiving_yards",
-    "receptions",
-]
-
-
-def _pick_metric_key(stats: dict) -> str | None:
-    for key in NFL_METRIC_KEYS:
-        if key in stats and _to_float(stats[key]) is not None:
-            return key
-    for key, val in stats.items():
-        if _to_float(val) is not None:
-            return key
-    return None
+DEFAULT_METRIC = "fpts_ppr"
+METRIC_LABELS = {
+    "fpts_ppr": "Fantasy points (PPR)",
+    "fpts_half": "Fantasy points (half PPR)",
+    "fpts_std": "Fantasy points (standard)",
+}
+PRESET_BY_METRIC = {"fpts_ppr": "ppr", "fpts_half": "half", "fpts_std": "std"}
 
 
 def _to_float(value: object) -> float | None:
@@ -40,82 +32,62 @@ def _to_float(value: object) -> float | None:
 
 
 def _metric_label(key: str) -> str:
-    return key.replace("_", " ").title()
-
-
-def _extract_value(stats: dict, metric_key: str) -> float | None:
-    return _to_float(stats.get(metric_key))
+    return METRIC_LABELS.get(key, key.replace("_", " ").capitalize())
 
 
 def get_player_analytics(
     db: Session,
     player_id: UUID,
     *,
+    metric: str = DEFAULT_METRIC,
     last_n: int = 5,
     chart_games: int = 10,
 ) -> PlayerAnalytics:
     player = db.scalar(
-        select(Player)
-        .options(joinedload(Player.team))
-        .where(Player.id == player_id)
+        select(Player).options(joinedload(Player.team)).where(Player.id == player_id)
     )
     if not player:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
 
+    season = current_season(db)
     game_logs = db.scalars(
         select(PlayerGameLog)
-        .where(PlayerGameLog.player_id == player_id)
-        .order_by(PlayerGameLog.game_date.desc())
+        .where(PlayerGameLog.player_id == player_id, PlayerGameLog.season >= season - 1)
+        .order_by(PlayerGameLog.season.desc(), PlayerGameLog.week.desc())
         .limit(max(chart_games, last_n))
     ).all()
 
     latest_season = db.scalar(
         select(PlayerSeasonStat)
-        .where(PlayerSeasonStat.player_id == player_id)
+        .where(PlayerSeasonStat.player_id == player_id, PlayerSeasonStat.season >= season - 1)
         .order_by(PlayerSeasonStat.season.desc())
         .limit(1)
     )
 
-    metric_key: str | None = None
-    if latest_season and latest_season.stats:
-        metric_key = _pick_metric_key(latest_season.stats)
-    if not metric_key and game_logs:
-        for log in game_logs:
-            metric_key = _pick_metric_key(log.stats)
-            if metric_key:
-                break
-    if not metric_key:
-        metric_key = NFL_METRIC_KEYS[0]
-
-    recent_values: list[float] = []
     chart_points: list[GameTrendPoint] = []
     for log in reversed(game_logs[:chart_games]):
-        val = _extract_value(log.stats, metric_key)
+        val = _to_float(log.stats.get(metric))
         if val is None:
             continue
         chart_points.append(
             GameTrendPoint(
-                game_date=log.game_date,
-                opponent_abbreviation=log.opponent_abbreviation,
+                season=log.season,
+                week=log.week,
+                opponent=log.opponent_abbreviation,
                 value=round(val, 2),
             )
         )
 
-    for log in game_logs[:last_n]:
-        val = _extract_value(log.stats, metric_key)
-        if val is not None:
-            recent_values.append(val)
-
+    recent_values = [
+        v for log in game_logs[:last_n] if (v := _to_float(log.stats.get(metric))) is not None
+    ]
     rolling_average = round(mean(recent_values), 2) if recent_values else None
 
     season_average_per_game: float | None = None
     if latest_season and latest_season.games_played > 0:
-        season_total = _extract_value(latest_season.stats, metric_key)
+        season_total = _to_float(latest_season.stats.get(metric))
         if season_total is not None:
-            season_average_per_game = round(
-                season_total / latest_season.games_played,
-                2,
-            )
+            season_average_per_game = round(season_total / latest_season.games_played, 2)
 
     trend_vs_season: float | None = None
     if rolling_average is not None and season_average_per_game is not None:
@@ -124,15 +96,15 @@ def get_player_analytics(
     position_percentile, position_rank, position_total = _position_rank(
         db,
         player=player,
-        metric_key=metric_key,
+        metric=metric,
         season=latest_season.season if latest_season else None,
     )
 
     return PlayerAnalytics(
         player_id=player.id,
         position=player.position,
-        metric_key=metric_key,
-        metric_label=_metric_label(metric_key),
+        metric_key=metric,
+        metric_label=_metric_label(metric),
         last_n_games=last_n,
         rolling_average=rolling_average,
         season_average_per_game=season_average_per_game,
@@ -141,6 +113,9 @@ def get_player_analytics(
         position_rank=position_rank,
         position_total=position_total,
         chart_points=chart_points,
+        next_opponent=_next_opponent(
+            db, player=player, season=season, preset=PRESET_BY_METRIC.get(metric, "ppr")
+        ),
     )
 
 
@@ -148,7 +123,7 @@ def _position_rank(
     db: Session,
     *,
     player: Player,
-    metric_key: str,
+    metric: str,
     season: int | None,
 ) -> tuple[float | None, int | None, int | None]:
     if not player.position or season is None:
@@ -158,6 +133,7 @@ def _position_rank(
         select(PlayerSeasonStat)
         .join(Player, PlayerSeasonStat.player_id == Player.id)
         .where(
+            Player.is_active.is_(True),
             Player.position == player.position,
             PlayerSeasonStat.season == season,
             PlayerSeasonStat.games_played > 0,
@@ -166,7 +142,7 @@ def _position_rank(
 
     per_game: list[tuple[UUID, float]] = []
     for row in rows:
-        total = _extract_value(row.stats, metric_key)
+        total = _to_float(row.stats.get(metric))
         if total is None:
             continue
         per_game.append((row.player_id, total / row.games_played))
@@ -183,3 +159,56 @@ def _position_rank(
     percentile = round(100 * below / len(values), 1)
     rank = len(values) - below  # 1 = best
     return percentile, rank, len(values)
+
+
+def _next_opponent(
+    db: Session,
+    *,
+    player: Player,
+    season: int,
+    preset: str,
+) -> NextOpponent | None:
+    if not player.team:
+        return None
+    abbr = player.team.abbreviation
+    game = db.scalar(
+        select(Game)
+        .where(
+            Game.season == season,
+            or_(Game.home_team == abbr, Game.away_team == abbr),
+            Game.home_score.is_(None),
+        )
+        .order_by(Game.week, Game.kickoff)
+        .limit(1)
+    )
+    if not game:
+        return None
+
+    is_home = game.home_team == abbr
+    opponent = game.away_team if is_home else game.home_team
+    dvp = db.scalar(
+        select(DefenseVsPosition).where(
+            DefenseVsPosition.season == season,
+            DefenseVsPosition.team == opponent,
+            DefenseVsPosition.position == player.position,
+        )
+    )
+    rank_total = None
+    if dvp:
+        rank_total = db.scalar(
+            select(func.count())
+            .select_from(DefenseVsPosition)
+            .where(
+                DefenseVsPosition.season == season,
+                DefenseVsPosition.position == player.position,
+            )
+        )
+    return NextOpponent(
+        abbreviation=opponent,
+        week=game.week,
+        home_away="H" if is_home else "A",
+        kickoff=game.kickoff,
+        defense_rank=getattr(dvp, f"rank_{preset}") if dvp else None,
+        defense_fpts_allowed=getattr(dvp, f"fpts_allowed_{preset}") if dvp else None,
+        rank_total=rank_total,
+    )

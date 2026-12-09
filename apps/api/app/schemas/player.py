@@ -1,7 +1,9 @@
-from datetime import date
+from typing import Literal
 from uuid import UUID
 
 from pydantic import BaseModel, Field
+
+Position = Literal["QB", "RB", "WR", "TE", "K", "DST"]
 
 
 class PlayerSummary(BaseModel):
@@ -10,6 +12,9 @@ class PlayerSummary(BaseModel):
     position: str | None
     team_abbreviation: str | None
     status: str | None
+    headshot_url: str | None
+    injury_status: str | None
+    bye_week: int | None
 
     model_config = {"from_attributes": True}
 
@@ -23,8 +28,11 @@ class SeasonStatOut(BaseModel):
 
 
 class GameLogOut(BaseModel):
-    game_date: date
+    season: int
+    week: int
+    season_type: str
     opponent_abbreviation: str | None
+    home_away: str | None
     stats: dict
 
     model_config = {"from_attributes": True}

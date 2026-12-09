@@ -49,9 +49,9 @@ Fantasy/
 | Method | Path | Auth |
 |--------|------|------|
 | GET | `/health` | No |
-| GET | `/players` | No |
+| GET | `/players?q=&position=&include_inactive=` | No |
 | GET | `/players/{id}` | No |
-| GET | `/players/{id}/analytics` | No |
+| GET | `/players/{id}/analytics?metric=fpts_ppr` | No |
 | POST | `/auth/sync` | No |
 | GET | `/auth/me` | Bearer |
 | GET | `/watchlist` | Bearer |
@@ -73,10 +73,25 @@ uvicorn app.main:app --reload --port 8000
 
 ```bash
 make sync
-# or: cd apps/api && python -m scripts.sync_stats [--season 2025]
+# or: cd apps/api && python -m scripts.sync_stats [--season 2025]   # override for debugging
 ```
 
-Without `--season`, the sync uses the current NFL season (the current year from September on, otherwise the previous year).
+The sync covers the current season and last season. The current season comes from
+Sleeper's `/v1/state/nfl` (falling back to: September or later → this year, otherwise last year).
+Each run:
+
+- Loads players from nflverse **current-season rosters** (each team's latest roster week) at
+  QB/RB/WR/TE/K, plus one **DST** per team. Cut and retired players are skipped; anyone no longer
+  on a roster is marked `is_active = false` (never deleted).
+- Fills missing Sleeper ids and injury status from Sleeper's player list, cached in
+  `apps/api/.cache/` and fetched at most once per day.
+- Upserts the schedule (`games`, used for bye weeks and next opponent), weekly game logs and
+  season stats. Every log and season row gets `fpts_std`, `fpts_half` and `fpts_ppr`
+  (kickers and DST use standard scoring, see `app/services/scoring.py`).
+- Recomputes `defense_vs_position`: fantasy points each defense allows per game to each position,
+  ranked 1 = fewest allowed.
+
+Re-running is safe: everything is an upsert, so counts stay the same and nothing duplicates.
 
 ## Auth setup
 

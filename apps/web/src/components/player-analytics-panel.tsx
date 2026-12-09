@@ -1,8 +1,22 @@
 "use client";
 
 import { PlayerTrendChart } from "@/components/player-trend-chart";
-import type { PlayerAnalytics } from "@/types/api";
+import type { NextOpponent, PlayerAnalytics } from "@/types/api";
 import { TrendingDown, TrendingUp } from "lucide-react";
+
+function ordinal(n: number): string {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${{ 1: "st", 2: "nd", 3: "rd" }[n % 10] ?? "th"}`;
+}
+
+function matchupHint(next: NextOpponent, position: string | null): string | undefined {
+  if (next.defense_rank == null || !position) return undefined;
+  const total = next.rank_total ? ` of ${next.rank_total}` : "";
+  const allowed =
+    next.defense_fpts_allowed != null ? ` · ${next.defense_fpts_allowed} pts/g allowed` : "";
+  return `${ordinal(next.defense_rank)} toughest${total} vs ${position}${allowed}`;
+}
 
 function MetricCard({
   label,
@@ -36,7 +50,7 @@ export function PlayerAnalyticsPanel({
       <section className="mt-10 animate-pulse">
         <div className="h-6 w-40 rounded bg-zinc-800" />
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {[1, 2, 3, 4].map((i) => (
+          {[1, 2, 3, 4, 5].map((i) => (
             <div key={i} className="h-20 rounded-lg bg-zinc-800/80" />
           ))}
         </div>
@@ -61,6 +75,7 @@ export function PlayerAnalyticsPanel({
   }
 
   const trend = analytics.trend_vs_season;
+  const next = analytics.next_opponent;
   const trendLabel =
     trend == null
       ? "—"
@@ -75,7 +90,7 @@ export function PlayerAnalyticsPanel({
         Last {analytics.last_n_games} games · {analytics.metric_label}
       </p>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         <MetricCard
           label={`${analytics.last_n_games}-game avg`}
           value={
@@ -119,6 +134,11 @@ export function PlayerAnalyticsPanel({
               ? `${analytics.position_percentile}th percentile`
               : undefined
           }
+        />
+        <MetricCard
+          label={next ? `Next · week ${next.week}` : "Next game"}
+          value={next ? `${next.home_away === "A" ? "@ " : "vs "}${next.abbreviation}` : "—"}
+          hint={next ? matchupHint(next, analytics.position) : undefined}
         />
       </div>
 

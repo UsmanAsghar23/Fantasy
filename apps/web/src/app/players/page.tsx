@@ -1,13 +1,16 @@
 "use client";
 
+import { InjuryBadge } from "@/components/injury-badge";
+import { PlayerHeadshot } from "@/components/player-headshot";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, searchPlayers } from "@/lib/api";
-import type { PlayerSummary } from "@/types/api";
+import { POSITIONS, type PlayerSummary, type Position } from "@/types/api";
 import Link from "next/link";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
 function PlayersContent() {
+  const [position, setPosition] = useState<Position | null>(null);
   const [query, setQuery] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [page, setPage] = useState(1);
@@ -27,6 +30,7 @@ function PlayersContent() {
     try {
       const res = await searchPlayers({
         q: debouncedQ || undefined,
+        position: position ?? undefined,
         page,
         page_size: 20,
       });
@@ -39,11 +43,11 @@ function PlayersContent() {
     } finally {
       setLoading(false);
     }
-  }, [debouncedQ, page]);
+  }, [debouncedQ, position, page]);
 
   useEffect(() => {
     setPage(1);
-  }, [debouncedQ]);
+  }, [debouncedQ, position]);
 
   useEffect(() => {
     load();
@@ -56,7 +60,7 @@ function PlayersContent() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold">Player search</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Search NFL players synced from nflverse.
+          Players on current NFL rosters, ranked by this season&apos;s PPR points.
         </p>
       </div>
 
@@ -65,8 +69,20 @@ function PlayersContent() {
           placeholder="Search by name…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          className="max-w-md"
+          className="sm:max-w-xs"
         />
+        <div className="flex flex-wrap gap-2 sm:shrink-0">
+          {[null, ...POSITIONS].map((pos) => (
+            <Button
+              key={pos ?? "all"}
+              variant={position === pos ? "default" : "outline"}
+              size="sm"
+              onClick={() => setPosition(pos)}
+            >
+              {pos ?? "All"}
+            </Button>
+          ))}
+        </div>
       </div>
 
       {error && (
@@ -87,18 +103,19 @@ function PlayersContent() {
               <th className="px-4 py-3">Name</th>
               <th className="px-4 py-3">Pos</th>
               <th className="px-4 py-3">Team</th>
+              <th className="px-4 py-3">Bye</th>
             </tr>
           </thead>
           <tbody>
             {loading && items.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-12 text-center text-zinc-500">
+                <td colSpan={4} className="px-4 py-12 text-center text-zinc-500">
                   Loading…
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={3} className="px-4 py-12 text-center text-zinc-500">
+                <td colSpan={4} className="px-4 py-12 text-center text-zinc-500">
                   No players found. Run{" "}
                   <code className="text-zinc-400">python -m scripts.sync_stats</code> first.
                 </td>
@@ -109,17 +126,24 @@ function PlayersContent() {
                   key={p.id}
                   className="border-t border-zinc-800/80 hover:bg-zinc-900/50"
                 >
-                  <td className="px-4 py-3">
-                    <Link
-                      href={`/players/${p.id}`}
-                      className="font-medium text-emerald-400 hover:underline"
-                    >
-                      {p.name}
-                    </Link>
+                  <td className="px-4 py-2">
+                    <div className="flex items-center gap-3">
+                      <PlayerHeadshot name={p.name} src={p.headshot_url} />
+                      <Link
+                        href={`/players/${p.id}`}
+                        className="font-medium text-emerald-400 hover:underline"
+                      >
+                        {p.name}
+                      </Link>
+                      <InjuryBadge status={p.injury_status} />
+                    </div>
                   </td>
-                  <td className="px-4 py-3 text-zinc-400">{p.position ?? "—"}</td>
-                  <td className="px-4 py-3 text-zinc-400">
+                  <td className="px-4 py-2 text-zinc-400">{p.position ?? "—"}</td>
+                  <td className="px-4 py-2 text-zinc-400">
                     {p.team_abbreviation ?? "—"}
+                  </td>
+                  <td className="px-4 py-2 text-zinc-400 tabular-nums">
+                    {p.bye_week ?? "—"}
                   </td>
                 </tr>
               ))
