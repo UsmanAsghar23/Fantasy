@@ -1,4 +1,4 @@
-.PHONY: up down logs api-logs sync test-api test-web lint
+.PHONY: up down logs api-logs sync sync-logs sync-local test-api test-web lint
 
 COMPOSE = docker compose -f docker/docker-compose.yml
 
@@ -15,6 +15,12 @@ api-logs:
 	$(COMPOSE) logs -f api
 
 sync:
+	$(COMPOSE) run --rm sync python -m scripts.sync_stats
+
+sync-logs:
+	$(COMPOSE) logs -f sync
+
+sync-local:
 	cd apps/api && .venv/bin/python -m scripts.sync_stats
 
 test-api:

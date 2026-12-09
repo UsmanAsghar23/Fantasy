@@ -36,6 +36,34 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+    # Healthy only after migrations finish and uvicorn is serving, so `sync` never sees an old schema.
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  sync:
+    build:
+      context: ../apps/api
+      dockerfile: Dockerfile
+    container_name: fantasy-sync
+    restart: unless-stopped
+    command: python -m scripts.scheduler
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-fantasy}:${POSTGRES_PASSWORD:-fantasy}@postgres:5432/${POSTGRES_DB:-fantasy}
+      SYNC_CACHE_DIR: /app/.cache
+      TZ: America/New_York
+    volumes:
+      # Keeps the Sleeper player list cache across restarts and `make sync` runs (max one fetch a day).
+      - sync_cache:/app/.cache
+    depends_on:
+      postgres:
+        condition: service_healthy
+      api:
+        condition: service_healthy
 
 volumes:
   postgres_data:
+  sync_cache:

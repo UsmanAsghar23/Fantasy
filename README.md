@@ -16,13 +16,10 @@ NFL fantasy football analytics platform, using nflverse data.
 cp .env.example .env
 # Edit JWT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
 
-make up
+make up          # postgres + api + sync (the first start loads the current season)
 # API: http://localhost:8000/docs
 # DB: localhost:5432
-
-cd apps/api && python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-python -m scripts.sync_stats
+make sync-logs   # watch the first sync finish
 
 cp apps/web/.env.local.example apps/web/.env.local
 # Set NEXT_PUBLIC_GOOGLE_CLIENT_ID and NEXT_PUBLIC_API_URL=http://localhost:8000
@@ -38,7 +35,7 @@ Fantasy/
 │   ├── api/                 # FastAPI + Alembic + ETL scripts
 │   └── web/                 # Next.js
 ├── docker/
-│   └── docker-compose.yml   # postgres + api
+│   └── docker-compose.yml   # postgres + api + sync (daily scheduler)
 ├── .github/workflows/ci.yml
 ├── Makefile
 └── README.md
@@ -72,9 +69,62 @@ uvicorn app.main:app --reload --port 8000
 ## ETL
 
 ```bash
-make sync
+make sync         # run once now, inside the sync container
+make sync-logs    # follow the scheduler's logs
+make sync-local   # run once with the local venv instead of Docker
 # or: cd apps/api && python -m scripts.sync_stats [--season 2025]   # override for debugging
 ```
+
+### Scheduled sync
+
+`make up` starts a `sync` service (`python -m scripts.scheduler`) built from the API image. It:
+
+- runs the sync every day at **6:00 AM America/New_York**;
+- runs once at startup if the database has no game logs for the current season yet;
+- logs start, finish, counts and the next scheduled run time. A failed run is logged and the
+  scheduler keeps going.
+
+`sync` waits for the API container to be healthy, so migrations (`alembic upgrade head`, run by
+the API entrypoint) are always applied first. The Sleeper player cache lives in the `sync_cache`
+volume, so restarts and `make sync` still fetch it at most once a day. The service runs the code
+baked into the image: after changing sync code, run `make up` again to rebuild it.
+
+Before the current season has any games, the startup check stays true, so each container restart
+re-runs the sync. That's harmless, because the sync is idempotent.
+
+#### Alternative: GitHub Actions cron
+
+Only use this if the database is reachable from the public internet (hosted Postgres such as
+Neon or RDS). It can't reach a database that only lives in local Docker. Add `DATABASE_URL` as a
+repository secret, then save this as `.github/workflows/sync.yml` (not included in the repo):
+
+```yaml
+name: NFL sync
+on:
+  schedule:
+    - cron: "0 11 * * *"   # 6:00 AM EST / 7:00 AM EDT (cron is UTC)
+  workflow_dispatch:
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    env:
+      DATABASE_URL: ${{ secrets.DATABASE_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+      - run: pip install -r requirements.txt
+      - run: alembic upgrade head
+      - run: python -m scripts.sync_stats
+```
+
+### What a sync does
 
 The sync covers the current season and last season. The current season comes from
 Sleeper's `/v1/state/nfl` (falling back to: September or later → this year, otherwise last year).
@@ -157,11 +207,8 @@ Use managed Postgres ([Neon](https://neon.tech), AWS RDS, etc.). Set `DATABASE_U
 cd apps/api && alembic upgrade head
 ```
 
-Schedule ETL via cron, GitHub Actions `workflow_dispatch`, or a worker:
-
-```bash
-python -m scripts.sync_stats
-```
+Fresh stats come from the `sync` service in docker compose, or from the GitHub Actions cron
+alternative under [Scheduled sync](#scheduled-sync).
 
 ### Production checklist
 
