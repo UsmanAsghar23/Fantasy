@@ -1,25 +1,16 @@
 import uuid
 from datetime import date
 
-from app.core.sports import SPORT_NFL_ID
 from app.models.player import Player
 from app.models.player_game_log import PlayerGameLog
 from app.models.player_season_stat import PlayerSeasonStat
-from app.models.sport import Sport
 from app.models.team import Team
 
 
 def _seed_player(db_session) -> Player:
-    sport = db_session.get(Sport, SPORT_NFL_ID)
-    if not sport:
-        sport = Sport(id=SPORT_NFL_ID, code="nfl", name="NFL")
-        db_session.add(sport)
-        db_session.flush()
-
     team = Team(
         id=uuid.uuid4(),
-        sport_id=SPORT_NFL_ID,
-        external_id="TST",
+        external_id=f"TST-{uuid.uuid4().hex[:6]}",
         name="Test Team",
         abbreviation="TST",
     )
@@ -28,9 +19,8 @@ def _seed_player(db_session) -> Player:
 
     player = Player(
         id=uuid.uuid4(),
-        sport_id=SPORT_NFL_ID,
         team_id=team.id,
-        external_id="test-player-1",
+        external_id=f"test-player-{uuid.uuid4().hex[:8]}",
         name="Test Player",
         position="QB",
         status="ACT",
@@ -68,7 +58,7 @@ def test_player_analytics(client, db_session):
     assert response.status_code == 200
     body = response.json()
     assert body["player_id"] == str(player.id)
-    assert body["sport"] == "nfl"
+    assert "sport" not in body
     assert body["metric_key"] == "fantasy_points_ppr"
     assert body["rolling_average"] is not None
     assert body["season_average_per_game"] == 20.0
@@ -76,6 +66,6 @@ def test_player_analytics(client, db_session):
 
 
 def test_players_search_empty(client):
-    response = client.get("/players?sport=nfl&q=nonexistent-player-xyz")
+    response = client.get("/players?q=nonexistent-player-xyz")
     assert response.status_code == 200
     assert response.json()["total"] == 0

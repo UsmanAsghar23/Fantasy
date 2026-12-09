@@ -1,6 +1,6 @@
-# Fantasy Sports Analytics
+# Fantasy Football Analytics
 
-Multi-sport (NFL + NBA) fantasy analytics platform.
+NFL fantasy football analytics platform, using nflverse data.
 
 | Layer | Stack |
 |-------|--------|
@@ -22,7 +22,7 @@ make up
 
 cd apps/api && python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
-python -m scripts.sync_stats --sport nfl --season 2024
+python -m scripts.sync_stats
 
 cp apps/web/.env.local.example apps/web/.env.local
 # Set NEXT_PUBLIC_GOOGLE_CLIENT_ID and NEXT_PUBLIC_API_URL=http://localhost:8000
@@ -72,12 +72,11 @@ uvicorn app.main:app --reload --port 8000
 ## ETL
 
 ```bash
-cd apps/api
-python -m scripts.sync_stats --sport nfl --season 2024
-python -m scripts.sync_stats --sport nba --season 2024
+make sync
+# or: cd apps/api && python -m scripts.sync_stats [--season 2025]
 ```
 
-NBA sync uses [balldontlie](https://www.balldontlie.io/) and can take several minutes.
+Without `--season`, the sync uses the current NFL season (the current year from September on, otherwise the previous year).
 
 ## Auth setup
 
@@ -146,7 +145,7 @@ cd apps/api && alembic upgrade head
 Schedule ETL via cron, GitHub Actions `workflow_dispatch`, or a worker:
 
 ```bash
-python -m scripts.sync_stats --sport all --season 2024
+python -m scripts.sync_stats
 ```
 
 ### Production checklist

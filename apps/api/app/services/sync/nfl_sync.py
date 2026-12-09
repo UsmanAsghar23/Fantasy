@@ -6,12 +6,11 @@ import nflreadpy as nfl
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.core.sports import SPORT_NFL_ID
 from app.models.player import Player
 from app.models.player_game_log import PlayerGameLog
 from app.models.team import Team
 from app.services.sync.common import (
-    clear_game_logs_for_sport,
+    clear_game_logs,
     row_to_dict,
     upsert_player,
     upsert_season_stat,
@@ -24,7 +23,7 @@ def _rows(df: Any) -> list[dict[str, Any]]:
 
 
 def _team_lookup(db: Session) -> dict[str, Team]:
-    teams = db.scalars(select(Team).where(Team.sport_id == SPORT_NFL_ID)).all()
+    teams = db.scalars(select(Team)).all()
     return {t.abbreviation.upper(): t for t in teams}
 
 
@@ -37,7 +36,6 @@ def sync_nfl(db: Session, season: int) -> dict[str, int]:
             continue
         upsert_team(
             db,
-            sport_id=SPORT_NFL_ID,
             external_id=abbr,
             name=str(row.get("team_name") or row.get("team_nick") or abbr),
             abbreviation=abbr,
@@ -59,7 +57,6 @@ def sync_nfl(db: Session, season: int) -> dict[str, int]:
         team = team_by_abbr.get(abbr) if abbr else None
         player = upsert_player(
             db,
-            sport_id=SPORT_NFL_ID,
             external_id=external_id,
             name=display_name,
             position=_optional_str(row.get("position")),
@@ -101,7 +98,7 @@ def sync_nfl(db: Session, season: int) -> dict[str, int]:
         )
     db.commit()
 
-    clear_game_logs_for_sport(db, SPORT_NFL_ID)
+    clear_game_logs(db)
     weekly_df = nfl.load_player_stats(seasons=[season], summary_level="week")
     for row in _rows(weekly_df):
         external_id = str(row.get("player_id") or "")

@@ -9,7 +9,6 @@ from app.models import (  # noqa: F401 — register models with metadata
     Player,
     PlayerGameLog,
     PlayerSeasonStat,
-    Sport,
     Team,
     User,
     UserWatchlist,

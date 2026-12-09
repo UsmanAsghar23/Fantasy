@@ -1,10 +1,7 @@
-export type SportCode = "nfl" | "nba";
-
 export interface PlayerSummary {
   id: string;
   name: string;
   position: string | null;
-  sport: string;
   team_abbreviation: string | null;
   status: string | null;
 }
@@ -42,7 +39,6 @@ export interface GameTrendPoint {
 
 export interface PlayerAnalytics {
   player_id: string;
-  sport: string;
   position: string | null;
   metric_key: string;
   metric_label: string;

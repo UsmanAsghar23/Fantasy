@@ -8,7 +8,6 @@ class PlayerSummary(BaseModel):
     id: UUID
     name: str
     position: str | None
-    sport: str
     team_abbreviation: str | None
     status: str | None
 

@@ -1,26 +1,13 @@
 "use client";
 
-import { SportBadge } from "@/components/sport-badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ApiError, searchPlayers } from "@/lib/api";
-import type { PlayerSummary, SportCode } from "@/types/api";
+import type { PlayerSummary } from "@/types/api";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState } from "react";
 
-const SPORTS: { code: SportCode | ""; label: string }[] = [
-  { code: "", label: "All" },
-  { code: "nfl", label: "NFL" },
-  { code: "nba", label: "NBA" },
-];
-
 function PlayersContent() {
-  const searchParams = useSearchParams();
-  const initialSport = searchParams.get("sport");
-  const [sport, setSport] = useState<SportCode | "">(
-    initialSport === "nfl" || initialSport === "nba" ? initialSport : "",
-  );
   const [query, setQuery] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [page, setPage] = useState(1);
@@ -39,7 +26,6 @@ function PlayersContent() {
     setError(null);
     try {
       const res = await searchPlayers({
-        sport: sport || undefined,
         q: debouncedQ || undefined,
         page,
         page_size: 20,
@@ -53,11 +39,11 @@ function PlayersContent() {
     } finally {
       setLoading(false);
     }
-  }, [sport, debouncedQ, page]);
+  }, [debouncedQ, page]);
 
   useEffect(() => {
     setPage(1);
-  }, [sport, debouncedQ]);
+  }, [debouncedQ]);
 
   useEffect(() => {
     load();
@@ -70,23 +56,11 @@ function PlayersContent() {
       <div className="mb-8">
         <h1 className="text-2xl font-bold">Player search</h1>
         <p className="mt-1 text-sm text-zinc-400">
-          Search NFL and NBA players synced from the API.
+          Search NFL players synced from nflverse.
         </p>
       </div>
 
       <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center">
-        <div className="flex gap-2">
-          {SPORTS.map((s) => (
-            <Button
-              key={s.code || "all"}
-              variant={sport === s.code ? "default" : "outline"}
-              size="sm"
-              onClick={() => setSport(s.code)}
-            >
-              {s.label}
-            </Button>
-          ))}
-        </div>
         <Input
           placeholder="Search by name…"
           value={query}
@@ -111,7 +85,6 @@ function PlayersContent() {
           <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase tracking-wide text-zinc-500">
             <tr>
               <th className="px-4 py-3">Name</th>
-              <th className="px-4 py-3">Sport</th>
               <th className="px-4 py-3">Pos</th>
               <th className="px-4 py-3">Team</th>
             </tr>
@@ -119,13 +92,13 @@ function PlayersContent() {
           <tbody>
             {loading && items.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-12 text-center text-zinc-500">
+                <td colSpan={3} className="px-4 py-12 text-center text-zinc-500">
                   Loading…
                 </td>
               </tr>
             ) : items.length === 0 ? (
               <tr>
-                <td colSpan={4} className="px-4 py-12 text-center text-zinc-500">
+                <td colSpan={3} className="px-4 py-12 text-center text-zinc-500">
                   No players found. Run{" "}
                   <code className="text-zinc-400">python -m scripts.sync_stats</code> first.
                 </td>
@@ -143,9 +116,6 @@ function PlayersContent() {
                     >
                       {p.name}
                     </Link>
-                  </td>
-                  <td className="px-4 py-3">
-                    <SportBadge sport={p.sport} />
                   </td>
                   <td className="px-4 py-3 text-zinc-400">{p.position ?? "—"}</td>
                   <td className="px-4 py-3 text-zinc-400">

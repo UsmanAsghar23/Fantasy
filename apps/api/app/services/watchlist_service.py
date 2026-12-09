@@ -16,10 +16,7 @@ def list_watchlist(db: Session, user: User) -> WatchlistResponse:
     entries = db.scalars(
         select(UserWatchlist)
         .where(UserWatchlist.user_id == user.id)
-        .options(
-            joinedload(UserWatchlist.player).joinedload(Player.team),
-            joinedload(UserWatchlist.player).joinedload(Player.sport),
-        )
+        .options(joinedload(UserWatchlist.player).joinedload(Player.team))
         .order_by(UserWatchlist.created_at.desc())
     ).all()
     items = [_to_summary(entry.player) for entry in entries]
@@ -31,7 +28,7 @@ def add_to_watchlist(
 ) -> tuple[PlayerSummary, bool]:
     player = db.scalar(
         select(Player)
-        .options(joinedload(Player.team), joinedload(Player.sport))
+        .options(joinedload(Player.team))
         .where(Player.id == player_id)
     )
     if not player:

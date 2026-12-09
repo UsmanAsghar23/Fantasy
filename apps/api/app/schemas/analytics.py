@@ -12,7 +12,6 @@ class GameTrendPoint(BaseModel):
 
 class PlayerAnalytics(BaseModel):
     player_id: UUID
-    sport: str
     position: str | None
     metric_key: str
     metric_label: str
@@ -23,7 +22,7 @@ class PlayerAnalytics(BaseModel):
         description="Rolling avg minus season per-game avg (positive = recent uptick)",
     )
     position_percentile: float | None = Field(
-        description="Percentile vs same sport/position (0-100)",
+        description="Percentile vs same position (0-100)",
     )
     position_rank: int | None = None
     position_total: int | None = None

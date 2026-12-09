@@ -18,15 +18,10 @@ NFL_METRIC_KEYS = [
     "receiving_yards",
     "receptions",
 ]
-NBA_METRIC_KEYS = ["pts", "points", "fantasy_points"]
 
 
-def _metric_keys_for_sport(sport: str) -> list[str]:
-    return NBA_METRIC_KEYS if sport.lower() == "nba" else NFL_METRIC_KEYS
-
-
-def _pick_metric_key(sport: str, stats: dict) -> str | None:
-    for key in _metric_keys_for_sport(sport):
+def _pick_metric_key(stats: dict) -> str | None:
+    for key in NFL_METRIC_KEYS:
         if key in stats and _to_float(stats[key]) is not None:
             return key
     for key, val in stats.items():
@@ -61,13 +56,12 @@ def get_player_analytics(
 ) -> PlayerAnalytics:
     player = db.scalar(
         select(Player)
-        .options(joinedload(Player.sport), joinedload(Player.team))
+        .options(joinedload(Player.team))
         .where(Player.id == player_id)
     )
     if not player:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Player not found")
 
-    sport_code = player.sport.code
     game_logs = db.scalars(
         select(PlayerGameLog)
         .where(PlayerGameLog.player_id == player_id)
@@ -84,14 +78,14 @@ def get_player_analytics(
 
     metric_key: str | None = None
     if latest_season and latest_season.stats:
-        metric_key = _pick_metric_key(sport_code, latest_season.stats)
+        metric_key = _pick_metric_key(latest_season.stats)
     if not metric_key and game_logs:
         for log in game_logs:
-            metric_key = _pick_metric_key(sport_code, log.stats)
+            metric_key = _pick_metric_key(log.stats)
             if metric_key:
                 break
     if not metric_key:
-        metric_key = _metric_keys_for_sport(sport_code)[0]
+        metric_key = NFL_METRIC_KEYS[0]
 
     recent_values: list[float] = []
     chart_points: list[GameTrendPoint] = []
@@ -136,7 +130,6 @@ def get_player_analytics(
 
     return PlayerAnalytics(
         player_id=player.id,
-        sport=sport_code,
         position=player.position,
         metric_key=metric_key,
         metric_label=_metric_label(metric_key),
@@ -165,7 +158,6 @@ def _position_rank(
         select(PlayerSeasonStat)
         .join(Player, PlayerSeasonStat.player_id == Player.id)
         .where(
-            Player.sport_id == player.sport_id,
             Player.position == player.position,
             PlayerSeasonStat.season == season,
             PlayerSeasonStat.games_played > 0,

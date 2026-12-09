@@ -1,6 +1,5 @@
 "use client";
 
-import { SportBadge } from "@/components/sport-badge";
 import { Button } from "@/components/ui/button";
 import { ApiError, getWatchlist, removeFromWatchlist } from "@/lib/api";
 import type { PlayerSummary } from "@/types/api";
@@ -72,7 +71,6 @@ export default function WatchlistPage() {
                 >
                   {p.name}
                 </Link>
-                <SportBadge sport={p.sport} />
                 <span className="text-sm text-zinc-500">
                   {p.position ?? "—"} · {p.team_abbreviation ?? "—"}
                 </span>

@@ -59,13 +59,11 @@ async function request<T>(
 }
 
 export function searchPlayers(params: {
-  sport?: string;
   q?: string;
   page?: number;
   page_size?: number;
 }) {
   const search = new URLSearchParams();
-  if (params.sport) search.set("sport", params.sport);
   if (params.q) search.set("q", params.q);
   if (params.page) search.set("page", String(params.page));
   if (params.page_size) search.set("page_size", String(params.page_size));

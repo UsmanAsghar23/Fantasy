@@ -7,7 +7,7 @@ from app.routers import auth, players, watchlist
 app = FastAPI(
     title="Fantasy Analytics API",
     version="0.1.0",
-    description="Fantasy sports analytics platform API",
+    description="NFL fantasy football analytics API",
 )
 
 app.add_middleware(
@@ -29,7 +29,7 @@ def health() -> dict[str, str]:
 
 
 @app.get("/")
-def root() -> dict[str, str]:
+def root() -> dict[str, str | bool]:
     return {
         "service": "fantasy-analytics-api",
         "docs": "/docs",

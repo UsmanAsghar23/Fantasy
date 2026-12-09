@@ -16,7 +16,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Fantasy Analytics",
-  description: "NFL and NBA fantasy sports analytics",
+  description: "NFL fantasy football analytics",
 };
 
 export default function RootLayout({

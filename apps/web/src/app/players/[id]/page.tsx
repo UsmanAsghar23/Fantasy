@@ -1,7 +1,6 @@
 "use client";
 
 import { PlayerAnalyticsPanel } from "@/components/player-analytics-panel";
-import { SportBadge } from "@/components/sport-badge";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { ApiError, addToWatchlist, getPlayer, getPlayerAnalytics } from "@/lib/api";
@@ -100,10 +99,7 @@ export default function PlayerDetailPage() {
 
       <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="text-3xl font-bold">{player.name}</h1>
-            <SportBadge sport={player.sport} />
-          </div>
+          <h1 className="text-3xl font-bold">{player.name}</h1>
           <p className="mt-2 text-zinc-400">
             {player.position ?? "—"} · {player.team_abbreviation ?? "Free agent"}
             {player.status ? ` · ${player.status}` : ""}

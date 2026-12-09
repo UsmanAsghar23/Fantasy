@@ -2,11 +2,6 @@
 const PRIORITY_KEYS = [
   "fantasy_points",
   "fantasy_points_ppr",
-  "pts",
-  "reb",
-  "ast",
-  "stl",
-  "blk",
   "passing_yards",
   "passing_tds",
   "rushing_yards",

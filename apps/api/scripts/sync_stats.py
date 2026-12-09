@@ -1,45 +1,39 @@
-"""CLI to sync NFL/NBA stats into PostgreSQL.
+"""CLI to sync NFL stats into PostgreSQL.
 
 Usage (from apps/api with venv active):
-  python -m scripts.sync_stats --sport nfl --season 2024
-  python -m scripts.sync_stats --sport nba --season 2024
-  python -m scripts.sync_stats --sport all --season 2024
+  python -m scripts.sync_stats
+  python -m scripts.sync_stats --season 2025
 """
 
 import argparse
 import sys
+from datetime import date
 
 from app.db.session import SessionLocal
-from app.services.sync.nba_sync import sync_nba
 from app.services.sync.nfl_sync import sync_nfl
 
 
+def _default_season(today: date | None = None) -> int:
+    today = today or date.today()
+    return today.year if today.month >= 9 else today.year - 1
+
+
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sync player/team stats into the database")
-    parser.add_argument(
-        "--sport",
-        required=True,
-        choices=["nfl", "nba", "all"],
-        help="Sport to sync",
-    )
+    parser = argparse.ArgumentParser(description="Sync NFL player/team stats into the database")
     parser.add_argument(
         "--season",
         type=int,
-        default=2024,
-        help="Season year (default: 2024)",
+        default=None,
+        help="Season year override (default: current NFL season)",
     )
     args = parser.parse_args()
+    season = args.season or _default_season()
 
     db = SessionLocal()
     try:
-        sports = ["nfl", "nba"] if args.sport == "all" else [args.sport]
-        for sport in sports:
-            print(f"Syncing {sport.upper()} season {args.season}...")
-            if sport == "nfl":
-                counts = sync_nfl(db, args.season)
-            else:
-                counts = sync_nba(db, args.season)
-            print(f"  teams={counts['teams']} players={counts['players']}")
+        print(f"Syncing NFL season {season}...")
+        counts = sync_nfl(db, season)
+        print(f"  teams={counts['teams']} players={counts['players']}")
         print("Done.")
     except Exception as exc:
         db.rollback()
