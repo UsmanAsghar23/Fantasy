@@ -15,6 +15,7 @@ NFL fantasy football analytics platform, using nflverse data.
 ```bash
 cp .env.example .env
 # Edit JWT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
+# For ESPN private leagues: set CONNECTION_ENCRYPTION_KEY (Fernet; see .env.example)
 
 make up          # postgres + api + sync (the first start loads the current season)
 # API: http://localhost:8000/docs
@@ -83,14 +84,20 @@ URL, so links are shareable. Players can be added from the search box (max 4), t
 button on a player page, or the checkboxes on the players list. The metric defaults to the
 signed-in user's `default_scoring` (from their active connected league, otherwise `ppr`).
 
-### My Team (Sleeper)
+### My Team (Sleeper + ESPN)
 
-Signed-in users can connect a public Sleeper username on `/my-team`: look up leagues for the
-current season, pick one, and we sync that roster (starters / bench / IR / taxi) by matching
-`players.sleeper_id`. Unmatched ids (IDP, etc.) are reported, not fatal. `/auth/me` then returns
-that league's scoring as `default_scoring`. Re-sync from the page or via the daily Docker
-scheduler (after the nflverse sync). Former watchlist rows live in `user_targets` and show under
-Targets on My Team; `/watchlist` redirects there. ESPN connects in Phase 5.
+Signed-in users can connect a league on `/my-team`:
+
+- **Sleeper** — look up a public username, pick a league, sync roster by `players.sleeper_id`.
+- **ESPN** — enter a league id (and `espn_s2` / `SWID` cookies for private leagues), pick your
+  team, sync by `players.espn_id` (D/ST by team abbreviation). Cookies are Fernet-encrypted at
+  rest with `CONNECTION_ENCRYPTION_KEY` and never returned by the API. If ESPN rejects cookies on
+  re-sync, the connection is marked `needs_reauth` and My Team prompts for fresh cookies.
+
+Unmatched ids (IDP, etc.) are reported, not fatal. `/auth/me` returns the active league's scoring
+as `default_scoring`. Re-sync from the page or via the daily Docker scheduler (after the nflverse
+sync). Former watchlist rows live in `user_targets` under Targets on My Team; `/watchlist`
+redirects there.
 
 ## Local development (without Docker API)
 
@@ -250,6 +257,7 @@ alternative under [Scheduled sync](#scheduled-sync).
 ### Production checklist
 
 - [ ] Strong `JWT_SECRET` (not the dev default)
+- [ ] `CONNECTION_ENCRYPTION_KEY` set if ESPN connections are enabled
 - [ ] `CORS_ORIGINS` set to your Vercel URL only
 - [ ] Google OAuth origins + redirect URIs include production domains
 - [ ] `DATABASE_URL` uses SSL in production

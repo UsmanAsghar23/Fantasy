@@ -54,6 +54,9 @@ class FantasyConnection(Base):
     is_active_league: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=False, server_default="false"
     )
+    needs_reauth: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default="false"
+    )
     espn_s2_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     swid_encrypted: Mapped[str | None] = mapped_column(Text, nullable=True)
     last_synced_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

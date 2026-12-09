@@ -10,6 +10,8 @@ import {
   activateConnection,
   addTarget,
   deleteConnection,
+  espnConnect,
+  espnListTeams,
   getMyTeam,
   getTargets,
   listConnections,
@@ -23,6 +25,7 @@ import { cn, ordinal } from "@/lib/utils";
 import {
   MAX_COMPARE,
   type Connection,
+  type EspnTeamsResponse,
   type MyTeam,
   type PlayerSummary,
   type TeamPlayer,
@@ -205,12 +208,179 @@ function SleeperConnectForm({
           )}
         </ul>
       )}
-      <p className="mt-4 text-xs text-zinc-500">
-        ESPN connections arrive in a later update. The button below is a placeholder.
+    </div>
+  );
+}
+
+function EspnCookieHelp() {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        className="text-sm text-emerald-400 hover:underline"
+        onClick={() => setOpen((v) => !v)}
+      >
+        {open ? "Hide cookie help" : "How to find espn_s2 and SWID"}
+      </button>
+      {open && (
+        <div className="mt-3 space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4 text-sm text-zinc-400">
+          <p>
+            Private ESPN leagues need two cookies from your signed-in espn.com session.
+            They grant <span className="text-zinc-200">read access</span> to leagues on that
+            ESPN account — treat them like a password.
+          </p>
+          <ol className="list-decimal space-y-1 pl-5">
+            <li>Open espn.com and sign in.</li>
+            <li>
+              Open DevTools → <span className="text-zinc-200">Application</span> (Chrome) or{" "}
+              <span className="text-zinc-200">Storage</span> (Firefox).
+            </li>
+            <li>
+              Under Cookies, select an <span className="text-zinc-200">espn.com</span> domain.
+            </li>
+            <li>
+              Copy the values of <span className="font-mono text-zinc-200">espn_s2</span> and{" "}
+              <span className="font-mono text-zinc-200">SWID</span> (include the braces on SWID).
+            </li>
+          </ol>
+          <p>
+            Public leagues only need the league id from the ESPN Fantasy URL (
+            <span className="font-mono text-xs text-zinc-300">
+              fantasy.espn.com/football/team?leagueId=…
+            </span>
+            ).
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function EspnConnectForm({
+  onConnected,
+}: {
+  onConnected: (resultMessage: string) => void;
+}) {
+  const [leagueId, setLeagueId] = useState("");
+  const [espnS2, setEspnS2] = useState("");
+  const [swid, setSwid] = useState("");
+  const [teams, setTeams] = useState<EspnTeamsResponse | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function listTeams() {
+    setBusy(true);
+    setError(null);
+    try {
+      setTeams(
+        await espnListTeams({
+          leagueId: leagueId.trim(),
+          espnS2: espnS2.trim() || undefined,
+          swid: swid.trim() || undefined,
+        }),
+      );
+    } catch (e) {
+      setTeams(null);
+      setError(e instanceof ApiError ? e.message : "Could not load ESPN teams");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function connect(teamId: string) {
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await espnConnect({
+        leagueId: leagueId.trim(),
+        teamId,
+        espnS2: espnS2.trim() || undefined,
+        swid: swid.trim() || undefined,
+      });
+      const unmatched =
+        result.unmatched_player_ids.length > 0
+          ? ` (${result.unmatched_player_ids.length} unmatched)`
+          : "";
+      onConnected(
+        `Connected ${result.connection.league_name} · ${result.rostered} players${unmatched}`,
+      );
+      setTeams(null);
+      setLeagueId("");
+      setEspnS2("");
+      setSwid("");
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : "Could not connect that ESPN team");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-5">
+      <h2 className="font-semibold">Connect ESPN</h2>
+      <p className="mt-1 text-sm text-zinc-400">
+        Enter your league id, then pick your team. Cookies are optional for public leagues.
       </p>
-      <Button variant="outline" size="sm" className="mt-2" disabled>
-        Connect ESPN (coming soon)
-      </Button>
+      <div className="mt-4 grid gap-3 sm:max-w-lg">
+        <Input
+          placeholder="League id"
+          value={leagueId}
+          onChange={(e) => setLeagueId(e.target.value)}
+          onKeyDown={(e) => e.key === "Enter" && leagueId.trim() && listTeams()}
+          disabled={busy}
+          inputMode="numeric"
+        />
+        <Input
+          placeholder="espn_s2 (private leagues)"
+          value={espnS2}
+          onChange={(e) => setEspnS2(e.target.value)}
+          disabled={busy}
+          autoComplete="off"
+        />
+        <Input
+          placeholder="SWID (private leagues)"
+          value={swid}
+          onChange={(e) => setSwid(e.target.value)}
+          disabled={busy}
+          autoComplete="off"
+        />
+        <Button
+          onClick={listTeams}
+          disabled={busy || !leagueId.trim()}
+          className="sm:w-fit"
+        >
+          {busy ? "Loading…" : "List teams"}
+        </Button>
+      </div>
+      <EspnCookieHelp />
+      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {teams && (
+        <ul className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+          {teams.teams.length === 0 ? (
+            <li className="px-4 py-6 text-center text-sm text-zinc-500">
+              No teams found for league {teams.league_id}.
+            </li>
+          ) : (
+            teams.teams.map((team) => (
+              <li
+                key={team.team_id}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3"
+              >
+                <div>
+                  <p className="font-medium">{team.name}</p>
+                  <p className="text-xs text-zinc-500">
+                    {teams.league_name} · {teams.season}
+                  </p>
+                </div>
+                <Button size="sm" disabled={busy} onClick={() => connect(team.team_id)}>
+                  Connect
+                </Button>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
     </div>
   );
 }
@@ -372,7 +542,7 @@ export default function MyTeamPage() {
       <main className="mx-auto max-w-lg flex-1 px-4 py-16 text-center sm:px-6">
         <h1 className="text-2xl font-bold">My Team</h1>
         <p className="mt-3 text-zinc-400">
-          Sign in to connect your Sleeper league and see your roster here.
+          Sign in to connect your Sleeper or ESPN league and see your roster here.
         </p>
         <Link href="/login?next=/my-team" className="mt-8 inline-block">
           <Button>Sign in</Button>
@@ -457,10 +627,24 @@ export default function MyTeamPage() {
 
       {message && <p className="mt-4 text-sm text-emerald-400">{message}</p>}
       {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {active?.needs_reauth && (
+        <div className="mt-4 rounded-lg border border-amber-800/80 bg-amber-950/40 px-4 py-3 text-sm text-amber-100">
+          ESPN cookies expired or were rejected. Reconnect this league with fresh{" "}
+          <span className="font-mono">espn_s2</span> / <span className="font-mono">SWID</span>{" "}
+          values (Add league → Connect ESPN).
+        </div>
+      )}
 
       {showConnect && (
-        <div className="mt-6">
+        <div className="mt-6 grid gap-4 lg:grid-cols-2">
           <SleeperConnectForm
+            onConnected={(msg) => {
+              setMessage(msg);
+              setShowConnect(false);
+              load();
+            }}
+          />
+          <EspnConnectForm
             onConnected={(msg) => {
               setMessage(msg);
               setShowConnect(false);
@@ -488,6 +672,7 @@ export default function MyTeamPage() {
               <span className="block font-medium">{c.league_name ?? c.league_id}</span>
               <span className="text-xs text-zinc-500">
                 {c.team_name ?? "Team"} · {c.scoring_preset.toUpperCase()}
+                {c.needs_reauth ? " · needs re-auth" : ""}
               </span>
             </button>
           ))}

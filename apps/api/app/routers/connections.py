@@ -8,6 +8,9 @@ from app.deps.auth import get_current_user
 from app.models.user import User
 from app.schemas.connections import (
     ConnectionOut,
+    EspnConnectRequest,
+    EspnTeamsRequest,
+    EspnTeamsResponse,
     SleeperConnectRequest,
     SleeperLookupRequest,
     SleeperLookupResponse,
@@ -44,6 +47,39 @@ def sleeper_connect(
 ) -> SyncResult:
     return connections_service.connect_sleeper(
         db, current_user, username=body.username, league_id=body.league_id
+    )
+
+
+@router.post("/espn/teams", response_model=EspnTeamsResponse)
+def espn_teams(
+    body: EspnTeamsRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> EspnTeamsResponse:
+    _ = current_user
+    return connections_service.list_espn_teams(
+        db,
+        league_id=body.league_id,
+        season=body.season,
+        espn_s2=body.espn_s2,
+        swid=body.swid,
+    )
+
+
+@router.post("/espn", response_model=SyncResult)
+def espn_connect(
+    body: EspnConnectRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> SyncResult:
+    return connections_service.connect_espn(
+        db,
+        current_user,
+        league_id=body.league_id,
+        team_id=body.team_id,
+        season=body.season,
+        espn_s2=body.espn_s2,
+        swid=body.swid,
     )
 
 

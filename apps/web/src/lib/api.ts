@@ -2,6 +2,7 @@ import { getToken } from "@/lib/token";
 import type {
   CompareMetric,
   Connection,
+  EspnTeamsResponse,
   MyTeam,
   PlayerAnalytics,
   PlayerComparison,
@@ -162,6 +163,40 @@ export function sleeperConnect(username: string, leagueId: string) {
     method: "POST",
     auth: true,
     body: JSON.stringify({ username, league_id: leagueId }),
+  });
+}
+
+export function espnListTeams(input: {
+  leagueId: string;
+  espnS2?: string;
+  swid?: string;
+}) {
+  return request<EspnTeamsResponse>("/connections/espn/teams", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({
+      league_id: input.leagueId,
+      espn_s2: input.espnS2 || null,
+      swid: input.swid || null,
+    }),
+  });
+}
+
+export function espnConnect(input: {
+  leagueId: string;
+  teamId: string;
+  espnS2?: string;
+  swid?: string;
+}) {
+  return request<SyncResult>("/connections/espn", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({
+      league_id: input.leagueId,
+      team_id: input.teamId,
+      espn_s2: input.espnS2 || null,
+      swid: input.swid || null,
+    }),
   });
 }
 

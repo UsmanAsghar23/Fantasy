@@ -163,6 +163,7 @@ export interface Connection {
   scoring_preset: ScoringPreset;
   roster_positions: string[];
   is_active_league: boolean;
+  needs_reauth: boolean;
   last_synced_at: string | null;
   created_at: string;
   roster_size: number;
@@ -181,6 +182,18 @@ export interface SleeperLookupResponse {
   display_name: string | null;
   season: number;
   leagues: SleeperLeagueOption[];
+}
+
+export interface EspnTeamOption {
+  team_id: string;
+  name: string;
+}
+
+export interface EspnTeamsResponse {
+  league_id: string;
+  league_name: string;
+  season: number;
+  teams: EspnTeamOption[];
 }
 
 export interface SyncResult {

@@ -23,6 +23,9 @@ class Settings(BaseSettings):
 
     sync_cache_dir: str = ".cache"
 
+    # Fernet key (url-safe base64) for encrypting ESPN cookies. Required for ESPN connections.
+    connection_encryption_key: str = ""
+
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 
