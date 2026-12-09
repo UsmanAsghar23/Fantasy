@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import {
   ApiError,
-  addToWatchlist,
+  addTarget,
   comparePlayers,
   getPlayer,
   getPlayerAnalytics,
@@ -71,12 +71,12 @@ export default function PlayerDetailPage() {
     load();
   }, [load]);
 
-  async function handleAddWatchlist() {
+  async function handleAddTarget() {
     if (!user) return;
     setWatchMsg(null);
     try {
-      await addToWatchlist(id);
-      setWatchMsg("Added to watchlist");
+      await addTarget(id);
+      setWatchMsg("Added to targets");
     } catch (e) {
       setWatchMsg(e instanceof ApiError ? e.message : "Could not add");
     }
@@ -137,7 +137,7 @@ export default function PlayerDetailPage() {
             </Button>
           </Link>
           {user ? (
-            <Button onClick={handleAddWatchlist}>Add to watchlist</Button>
+            <Button onClick={handleAddTarget}>Add to targets</Button>
           ) : (
             <Link href={`/login?next=/players/${id}`}>
               <Button variant="outline">Sign in to save</Button>

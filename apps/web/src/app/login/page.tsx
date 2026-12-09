@@ -11,7 +11,7 @@ function LoginForm() {
   const { user, loginWithGoogleIdToken } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") ?? "/watchlist";
+  const next = searchParams.get("next") ?? "/my-team";
   const [error, setError] = useState<string | null>(null);
   const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID;
 
@@ -34,7 +34,7 @@ function LoginForm() {
       <div className="text-center">
         <h1 className="text-2xl font-bold">Sign in</h1>
         <p className="mt-2 text-sm text-zinc-400">
-          Use Google to save players to your watchlist.
+          Use Google to connect your fantasy team and save targets.
         </p>
       </div>
 

@@ -46,7 +46,7 @@ class Player(Base):
         back_populates="player",
         cascade="all, delete-orphan",
     )
-    watchlist_entries: Mapped[list["UserWatchlist"]] = relationship(
+    target_entries: Mapped[list["UserTarget"]] = relationship(
         back_populates="player",
         cascade="all, delete-orphan",
     )

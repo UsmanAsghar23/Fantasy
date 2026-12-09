@@ -7,13 +7,15 @@ from app.core.config import settings
 from app.db.base import Base
 from app.models import (  # noqa: F401 — register models with metadata
     DefenseVsPosition,
+    FantasyConnection,
     Game,
     Player,
     PlayerGameLog,
     PlayerSeasonStat,
+    RosterEntry,
     Team,
     User,
-    UserWatchlist,
+    UserTarget,
 )
 
 config = context.config

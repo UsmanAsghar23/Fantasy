@@ -1,13 +1,18 @@
 import { getToken } from "@/lib/token";
 import type {
   CompareMetric,
+  Connection,
+  MyTeam,
   PlayerAnalytics,
   PlayerComparison,
   PlayerDetail,
   PlayerListResponse,
+  PlayerSummary,
   Position,
+  SleeperLookupResponse,
+  SyncResult,
+  TargetsResponse,
   TokenResponse,
-  WatchlistResponse,
 } from "@/types/api";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -118,19 +123,64 @@ export function authMe() {
   return request<import("@/types/api").User>("/auth/me", { auth: true });
 }
 
-export function getWatchlist() {
-  return request<WatchlistResponse>("/watchlist", { auth: true });
+export function getTargets() {
+  return request<TargetsResponse>("/me/targets", { auth: true });
 }
 
-export function addToWatchlist(playerId: string) {
-  return request<import("@/types/api").PlayerSummary>(
-    `/watchlist/${playerId}`,
-    { method: "POST", auth: true },
-  );
+export function addTarget(playerId: string) {
+  return request<PlayerSummary>(`/me/targets/${playerId}`, {
+    method: "POST",
+    auth: true,
+  });
 }
 
-export function removeFromWatchlist(playerId: string) {
-  return request<void>(`/watchlist/${playerId}`, {
+export function removeTarget(playerId: string) {
+  return request<void>(`/me/targets/${playerId}`, {
+    method: "DELETE",
+    auth: true,
+  });
+}
+
+export function getMyTeam() {
+  return request<MyTeam>("/me/team", { auth: true });
+}
+
+export function listConnections() {
+  return request<Connection[]>("/connections", { auth: true });
+}
+
+export function sleeperLookup(username: string) {
+  return request<SleeperLookupResponse>("/connections/sleeper/lookup", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({ username }),
+  });
+}
+
+export function sleeperConnect(username: string, leagueId: string) {
+  return request<SyncResult>("/connections/sleeper", {
+    method: "POST",
+    auth: true,
+    body: JSON.stringify({ username, league_id: leagueId }),
+  });
+}
+
+export function syncConnection(connectionId: string) {
+  return request<SyncResult>(`/connections/${connectionId}/sync`, {
+    method: "POST",
+    auth: true,
+  });
+}
+
+export function activateConnection(connectionId: string) {
+  return request<Connection>(`/connections/${connectionId}/activate`, {
+    method: "POST",
+    auth: true,
+  });
+}
+
+export function deleteConnection(connectionId: string) {
+  return request<void>(`/connections/${connectionId}`, {
     method: "DELETE",
     auth: true,
   });

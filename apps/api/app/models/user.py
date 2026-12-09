@@ -25,7 +25,11 @@ class User(Base):
         nullable=False,
     )
 
-    watchlist_entries: Mapped[list["UserWatchlist"]] = relationship(
+    targets: Mapped[list["UserTarget"]] = relationship(
+        back_populates="user",
+        cascade="all, delete-orphan",
+    )
+    connections: Mapped[list["FantasyConnection"]] = relationship(
         back_populates="user",
         cascade="all, delete-orphan",
     )

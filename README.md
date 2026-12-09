@@ -52,9 +52,12 @@ Fantasy/
 | GET | `/players/{id}/analytics?metric=fpts_ppr` | No |
 | POST | `/auth/sync` | No |
 | GET | `/auth/me` (includes `default_scoring`) | Bearer |
-| GET | `/watchlist` | Bearer |
-| POST | `/watchlist/{player_id}` | Bearer |
-| DELETE | `/watchlist/{player_id}` | Bearer |
+| GET | `/connections` | Bearer |
+| POST | `/connections/sleeper/lookup` | Bearer |
+| POST | `/connections/sleeper` | Bearer |
+| POST | `/connections/{id}/sync` · `/activate` · `DELETE /connections/{id}` | Bearer |
+| GET | `/me/team` | Bearer |
+| GET/POST/DELETE | `/me/targets/{player_id}` | Bearer |
 
 ### Compare players
 
@@ -78,7 +81,16 @@ player's current team, so a mid-season trade can show the old team's weeks as `d
 In the web app, `/compare?ids=a,b,c&metric=fpts_half&season=2025&last_n=5` keeps all state in the
 URL, so links are shareable. Players can be added from the search box (max 4), the "Compare"
 button on a player page, or the checkboxes on the players list. The metric defaults to the
-signed-in user's `default_scoring` (always `ppr` until fantasy league connections exist).
+signed-in user's `default_scoring` (from their active connected league, otherwise `ppr`).
+
+### My Team (Sleeper)
+
+Signed-in users can connect a public Sleeper username on `/my-team`: look up leagues for the
+current season, pick one, and we sync that roster (starters / bench / IR / taxi) by matching
+`players.sleeper_id`. Unmatched ids (IDP, etc.) are reported, not fatal. `/auth/me` then returns
+that league's scoring as `default_scoring`. Re-sync from the page or via the daily Docker
+scheduler (after the nflverse sync). Former watchlist rows live in `user_targets` and show under
+Targets on My Team; `/watchlist` redirects there. ESPN connects in Phase 5.
 
 ## Local development (without Docker API)
 
@@ -251,7 +263,7 @@ alternative under [Scheduled sync](#scheduled-sync).
 | 1 | Monorepo scaffold |
 | 2 | Database schema |
 | 3 | ETL + player API |
-| 4 | Auth + watchlist API |
+| 4 | Auth + Sleeper My Team |
 | 5 | Web UI |
 | 6 | Analytics + charts |
 | 7 | CI + Docker + deploy docs |

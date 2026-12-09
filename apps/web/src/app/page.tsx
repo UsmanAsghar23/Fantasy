@@ -12,7 +12,7 @@ export default function Home() {
           Fantasy Football Analytics
         </h1>
         <p className="mt-4 text-lg text-zinc-400">
-          Search players, view season stats and game logs, and build your watchlist.
+          Search players, compare trends, and connect your Sleeper team.
         </p>
       </div>
       <div className="flex flex-wrap justify-center gap-4">
@@ -21,10 +21,12 @@ export default function Home() {
             Browse players
           </Button>
         </Link>
+        <Link href="/my-team">
+          <Button size="md" variant="outline" className="min-w-[120px]">
+            My Team
+          </Button>
+        </Link>
       </div>
-      <Link href="/watchlist" className="text-sm text-zinc-500 hover:text-emerald-400">
-        View watchlist →
-      </Link>
     </main>
   );
 }

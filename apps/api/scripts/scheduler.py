@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import SessionLocal
 from app.models.player_game_log import PlayerGameLog
+from app.services.connections_service import sync_all_connections
 from app.services.season import get_nfl_state
 from app.services.sync.nfl_sync import sync_nfl
 
@@ -36,6 +37,8 @@ def run_sync() -> None:
     try:
         counts = sync_nfl(db)
         logger.info("Sync finished: %s", counts.as_dict())
+        refreshed = sync_all_connections(db)
+        logger.info("Refreshed %d fantasy connection(s)", refreshed)
     except Exception:
         db.rollback()
         logger.exception("Sync failed; will try again at the next scheduled run")

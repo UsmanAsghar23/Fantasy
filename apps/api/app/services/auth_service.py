@@ -9,7 +9,8 @@ from sqlalchemy.orm import Session
 from app.core.config import settings
 from app.core.security import create_access_token
 from app.models.user import User
-from app.schemas.auth import TokenResponse, UserOut
+from app.schemas.auth import TokenResponse
+from app.services.user_service import user_out
 
 GOOGLE_ISSUERS = {"accounts.google.com", "https://accounts.google.com"}
 
@@ -75,7 +76,4 @@ def login_with_google(db: Session, id_token_str: str) -> TokenResponse:
     google_payload = verify_google_id_token(id_token_str)
     user = sync_user_from_google(db, google_payload)
     access_token = create_access_token(user_id=user.id, email=user.email)
-    return TokenResponse(
-        access_token=access_token,
-        user=UserOut.model_validate(user),
-    )
+    return TokenResponse(access_token=access_token, user=user_out(db, user))

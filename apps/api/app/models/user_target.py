@@ -8,10 +8,10 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db.base import Base
 
 
-class UserWatchlist(Base):
-    __tablename__ = "user_watchlists"
+class UserTarget(Base):
+    __tablename__ = "user_targets"
     __table_args__ = (
-        UniqueConstraint("user_id", "player_id", name="uq_user_watchlists_user_player"),
+        UniqueConstraint("user_id", "player_id", name="uq_user_targets_user_player"),
     )
 
     id: Mapped[uuid.UUID] = mapped_column(
@@ -35,5 +35,5 @@ class UserWatchlist(Base):
         nullable=False,
     )
 
-    user: Mapped["User"] = relationship(back_populates="watchlist_entries")
-    player: Mapped["Player"] = relationship(back_populates="watchlist_entries")
+    user: Mapped["User"] = relationship(back_populates="targets")
+    player: Mapped["Player"] = relationship(back_populates="target_entries")

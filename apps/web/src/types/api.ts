@@ -145,6 +145,73 @@ export interface TokenResponse {
   user: User;
 }
 
-export interface WatchlistResponse {
+export interface TargetsResponse {
   items: PlayerSummary[];
+}
+
+/** @deprecated Prefer TargetsResponse */
+export type WatchlistResponse = TargetsResponse;
+
+export interface Connection {
+  id: string;
+  platform: "sleeper" | "espn" | string;
+  platform_username: string | null;
+  league_id: string;
+  league_name: string | null;
+  season: number;
+  team_name: string | null;
+  scoring_preset: ScoringPreset;
+  roster_positions: string[];
+  is_active_league: boolean;
+  last_synced_at: string | null;
+  created_at: string;
+  roster_size: number;
+}
+
+export interface SleeperLeagueOption {
+  league_id: string;
+  name: string;
+  size: number;
+  scoring_preset: ScoringPreset;
+  season: number;
+}
+
+export interface SleeperLookupResponse {
+  username: string;
+  display_name: string | null;
+  season: number;
+  leagues: SleeperLeagueOption[];
+}
+
+export interface SyncResult {
+  connection: Connection;
+  rostered: number;
+  unmatched_player_ids: string[];
+}
+
+export interface TeamPlayer {
+  player_id: string;
+  name: string;
+  position: string | null;
+  team: string | null;
+  headshot_url: string | null;
+  injury_status: string | null;
+  bye_week: number | null;
+  slot: "starter" | "bench" | "ir" | "taxi" | string;
+  lineup_slot: string | null;
+  season_avg: number | null;
+  last3_avg: number | null;
+  next_opponent: string | null;
+  next_opponent_home_away: "H" | "A" | null;
+  next_opponent_week: number | null;
+  next_opponent_rank_vs_pos: number | null;
+}
+
+export interface MyTeam {
+  connection: Connection | null;
+  metric: string;
+  starters: TeamPlayer[];
+  bench: TeamPlayer[];
+  ir: TeamPlayer[];
+  taxi: TeamPlayer[];
 }
