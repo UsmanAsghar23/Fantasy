@@ -21,7 +21,7 @@ import {
   sleeperLookup,
   syncConnection,
 } from "@/lib/api";
-import { cn, matchupRankClass, ordinal } from "@/lib/utils";
+import { cn, matchupChipClass, ordinal } from "@/lib/utils";
 import {
   MAX_COMPARE,
   type Connection,
@@ -34,17 +34,27 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
+import { PageHeader, PageShell } from "@/components/page-shell";
+import { StickyCompareBar } from "@/components/sticky-compare-bar";
+import { TableSkeleton } from "@/components/skeleton";
 
 function MatchupCell({ player }: { player: TeamPlayer }) {
-  if (!player.next_opponent) return <span className="text-zinc-500">—</span>;
+  if (!player.next_opponent) return <span className="text-muted">—</span>;
   const prefix = player.next_opponent_home_away === "A" ? "@ " : "vs ";
   return (
-    <span className="whitespace-nowrap">
+    <span
+      className={matchupChipClass(player.next_opponent_rank_vs_pos)}
+      title={
+        player.next_opponent_rank_vs_pos != null && player.position
+          ? `${ordinal(player.next_opponent_rank_vs_pos)} toughest vs ${player.position}`
+          : undefined
+      }
+    >
       {prefix}
       {player.next_opponent}
       {player.next_opponent_rank_vs_pos != null && player.position && (
-        <span className={cn("ml-1 text-xs", matchupRankClass(player.next_opponent_rank_vs_pos))}>
-          · {ordinal(player.next_opponent_rank_vs_pos)} toughest vs {player.position}
+        <span className="ml-1 opacity-80">
+          · {ordinal(player.next_opponent_rank_vs_pos)}
         </span>
       )}
     </span>
@@ -76,9 +86,9 @@ function RosterSection({
   return (
     <section className="mt-8">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="mt-3 overflow-x-auto rounded-xl border border-zinc-800">
+      <div className="mt-3 overflow-x-auto rounded-xl border border-line">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase tracking-wide text-zinc-500">
+          <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
             <tr>
               <th className="w-10 py-3 pl-4">
                 <span className="sr-only">Select to compare</span>
@@ -98,8 +108,12 @@ function RosterSection({
             </tr>
           </thead>
           <tbody>
-            {players.map((p) => (
-              <tr key={p.player_id} className="border-t border-zinc-800/80">
+            {players.map((p, i) => (
+              <tr
+                key={p.player_id}
+                className="row-enter border-t border-line hover:bg-paper"
+                style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
+              >
                 <td className="py-2 pl-4">
                   <input
                     type="checkbox"
@@ -108,7 +122,7 @@ function RosterSection({
                       !selected.includes(p.player_id) && selected.length >= MAX_COMPARE
                     }
                     onChange={() => onToggle(p.player_id)}
-                    className="h-4 w-4 accent-emerald-500 disabled:opacity-30"
+                    className="h-4 w-4 accent-red-600 disabled:opacity-30"
                     aria-label={`Select ${p.name} to compare`}
                   />
                 </td>
@@ -118,28 +132,28 @@ function RosterSection({
                     <div className="min-w-0">
                       <Link
                         href={`/players/${p.player_id}`}
-                        className="block truncate font-medium text-emerald-400 hover:underline"
+                        className="block truncate font-medium text-accent hover:underline"
                       >
                         {p.name}
                       </Link>
-                      <span className="text-xs text-zinc-500">
+                      <span className="text-xs text-muted">
                         {p.position ?? "—"} · {p.team ?? "FA"}
                       </span>
                       <InjuryBadge status={p.injury_status} />
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-2 text-zinc-400">{p.lineup_slot ?? p.slot}</td>
+                <td className="px-4 py-2 text-muted">{p.lineup_slot ?? p.slot}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{p.season_avg ?? "—"}</td>
                 <td className="px-4 py-2 text-right tabular-nums">{p.last3_avg ?? "—"}</td>
                 <td
-                  className="px-4 py-2 text-right tabular-nums text-zinc-300"
+                  className="px-4 py-2 text-right tabular-nums text-ink/80"
                   title={scoreTooltip(p)}
                 >
                   {p.start_sit_score ?? "—"}
                 </td>
                 <td className="px-4 py-2 text-right tabular-nums">{p.bye_week ?? "—"}</td>
-                <td className="px-4 py-2 text-zinc-300">
+                <td className="px-4 py-2 text-ink/80">
                   <MatchupCell player={p} />
                 </td>
               </tr>
@@ -196,9 +210,9 @@ function SleeperConnectForm({
   }
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-5">
+    <div className="rounded-xl border border-line bg-surface p-5">
       <h2 className="font-semibold">Connect Sleeper</h2>
-      <p className="mt-1 text-sm text-zinc-400">
+      <p className="mt-1 text-sm text-muted">
         Enter your public Sleeper username, then pick a league for this season.
       </p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
@@ -214,11 +228,11 @@ function SleeperConnectForm({
           {busy ? "Looking up…" : "Find leagues"}
         </Button>
       </div>
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {leagues && (
-        <ul className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+        <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
           {leagues.leagues.length === 0 ? (
-            <li className="px-4 py-6 text-center text-sm text-zinc-500">
+            <li className="px-4 py-6 text-center text-sm text-muted">
               No {leagues.season} NFL leagues found for @{leagues.username}.
             </li>
           ) : (
@@ -229,7 +243,7 @@ function SleeperConnectForm({
               >
                 <div>
                   <p className="font-medium">{league.name}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-muted">
                     {league.size} teams · {league.scoring_preset.toUpperCase()} · {league.season}
                   </p>
                 </div>
@@ -251,35 +265,35 @@ function EspnCookieHelp() {
     <div className="mt-4">
       <button
         type="button"
-        className="text-sm text-emerald-400 hover:underline"
+        className="text-sm text-accent hover:underline"
         onClick={() => setOpen((v) => !v)}
       >
         {open ? "Hide cookie help" : "How to find espn_s2 and SWID"}
       </button>
       {open && (
-        <div className="mt-3 space-y-2 rounded-lg border border-zinc-800 bg-zinc-950/60 p-4 text-sm text-zinc-400">
+        <div className="mt-3 space-y-2 rounded-lg border border-line bg-paper p-4 text-sm text-muted">
           <p>
             Private ESPN leagues need two cookies from your signed-in espn.com session.
-            They grant <span className="text-zinc-200">read access</span> to leagues on that
+            They grant <span className="text-ink">read access</span> to leagues on that
             ESPN account — treat them like a password.
           </p>
           <ol className="list-decimal space-y-1 pl-5">
             <li>Open espn.com and sign in.</li>
             <li>
-              Open DevTools → <span className="text-zinc-200">Application</span> (Chrome) or{" "}
-              <span className="text-zinc-200">Storage</span> (Firefox).
+              Open DevTools → <span className="text-ink">Application</span> (Chrome) or{" "}
+              <span className="text-ink">Storage</span> (Firefox).
             </li>
             <li>
-              Under Cookies, select an <span className="text-zinc-200">espn.com</span> domain.
+              Under Cookies, select an <span className="text-ink">espn.com</span> domain.
             </li>
             <li>
-              Copy the values of <span className="font-mono text-zinc-200">espn_s2</span> and{" "}
-              <span className="font-mono text-zinc-200">SWID</span> (include the braces on SWID).
+              Copy the values of <span className="font-mono text-ink">espn_s2</span> and{" "}
+              <span className="font-mono text-ink">SWID</span> (include the braces on SWID).
             </li>
           </ol>
           <p>
             Public leagues only need the league id from the ESPN Fantasy URL (
-            <span className="font-mono text-xs text-zinc-300">
+            <span className="font-mono text-xs text-ink/80">
               fantasy.espn.com/football/team?leagueId=…
             </span>
             ).
@@ -350,9 +364,9 @@ function EspnConnectForm({
   }
 
   return (
-    <div className="rounded-xl border border-zinc-800 bg-zinc-900/30 p-5">
+    <div className="rounded-xl border border-line bg-surface p-5">
       <h2 className="font-semibold">Connect ESPN</h2>
-      <p className="mt-1 text-sm text-zinc-400">
+      <p className="mt-1 text-sm text-muted">
         Enter your league id, then pick your team. Cookies are optional for public leagues.
       </p>
       <div className="mt-4 grid gap-3 sm:max-w-lg">
@@ -387,11 +401,11 @@ function EspnConnectForm({
         </Button>
       </div>
       <EspnCookieHelp />
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {teams && (
-        <ul className="mt-4 divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+        <ul className="mt-4 divide-y divide-line rounded-lg border border-line">
           {teams.teams.length === 0 ? (
-            <li className="px-4 py-6 text-center text-sm text-zinc-500">
+            <li className="px-4 py-6 text-center text-sm text-muted">
               No teams found for league {teams.league_id}.
             </li>
           ) : (
@@ -402,7 +416,7 @@ function EspnConnectForm({
               >
                 <div>
                   <p className="font-medium">{team.name}</p>
-                  <p className="text-xs text-zinc-500">
+                  <p className="text-xs text-muted">
                     {teams.league_name} · {teams.season}
                   </p>
                 </div>
@@ -429,19 +443,19 @@ function StartSitSection({
   return (
     <section className="mt-10">
       <h2 className="text-lg font-semibold">Start / sit guide</h2>
-      <p className="mt-1 text-sm text-zinc-400">{disclaimer}</p>
+      <p className="mt-1 text-sm text-muted">{disclaimer}</p>
       <ul className="mt-4 space-y-3">
         {suggestions.map((s) => (
           <li
             key={`${s.bench_player_id}-${s.starter_player_id}-${s.lineup_slot}`}
-            className="rounded-xl border border-zinc-800 bg-zinc-900/30 px-4 py-3"
+            className="lift rounded-xl border border-accent/30 bg-surface px-4 py-3"
             title={[
               `${s.bench_name}: last3 ${s.bench_last3}, season ${s.bench_season}, matchup-adj ${s.bench_matchup_adj} → ${s.bench_score}`,
               `${s.starter_name}: last3 ${s.starter_last3}, season ${s.starter_season}, matchup-adj ${s.starter_matchup_adj} → ${s.starter_score}`,
             ].join("\n")}
           >
-            <p className="font-medium text-emerald-300">{s.message}</p>
-            <p className="mt-1 text-xs text-zinc-500">
+            <p className="font-medium text-accent">{s.message}</p>
+            <p className="mt-1 text-xs text-muted">
               Guide {s.bench_score} vs {s.starter_score} (+{s.margin_pct}%) · hover for
               components
             </p>
@@ -508,7 +522,7 @@ function TargetsSection() {
   return (
     <section id="targets" className="mt-12 scroll-mt-20">
       <h2 className="text-lg font-semibold">Targets</h2>
-      <p className="mt-1 text-sm text-zinc-400">
+      <p className="mt-1 text-sm text-muted">
         Players you&apos;re watching outside your roster (waivers, trade targets).
       </p>
       <div className="relative mt-4 max-w-sm">
@@ -518,17 +532,17 @@ function TargetsSection() {
           onChange={(e) => setQuery(e.target.value)}
         />
         {results.length > 0 && (
-          <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-zinc-700 bg-zinc-900 shadow-xl">
+          <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-xl">
             {results.map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-zinc-800"
+                  className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-line"
                   onClick={() => add(p)}
                 >
                   <PlayerHeadshot name={p.name} src={p.headshot_url} size={24} />
                   <span className="font-medium">{p.name}</span>
-                  <span className="ml-auto text-xs text-zinc-500">
+                  <span className="ml-auto text-xs text-muted">
                     {p.position ?? "—"} · {p.team_abbreviation ?? "FA"}
                   </span>
                 </button>
@@ -537,19 +551,19 @@ function TargetsSection() {
           </ul>
         )}
       </div>
-      {error && <p className="mt-3 text-sm text-red-400">{error}</p>}
+      {error && <p className="mt-3 text-sm text-red-700">{error}</p>}
       {items.length === 0 ? (
-        <p className="mt-6 text-sm text-zinc-500">No targets yet.</p>
+        <p className="mt-6 text-sm text-muted">No targets yet.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-zinc-800 rounded-xl border border-zinc-800">
+        <ul className="mt-6 divide-y divide-line rounded-xl border border-line">
           {items.map((p) => (
             <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div className="flex items-center gap-3">
                 <PlayerHeadshot name={p.name} src={p.headshot_url} />
-                <Link href={`/players/${p.id}`} className="font-medium text-emerald-400 hover:underline">
+                <Link href={`/players/${p.id}`} className="font-medium text-accent hover:underline">
                   {p.name}
                 </Link>
-                <span className="text-sm text-zinc-500">
+                <span className="text-sm text-muted">
                   {p.position ?? "—"} · {p.team_abbreviation ?? "—"}
                 </span>
                 <InjuryBadge status={p.injury_status} />
@@ -598,23 +612,23 @@ export default function MyTeamPage() {
 
   if (authLoading) {
     return (
-      <main className="mx-auto max-w-6xl flex-1 px-4 py-16 text-center text-zinc-500 sm:px-6">
+      <PageShell className="py-16 text-center text-muted">
         Loading…
-      </main>
+      </PageShell>
     );
   }
 
   if (!user) {
     return (
-      <main className="mx-auto max-w-lg flex-1 px-4 py-16 text-center sm:px-6">
+      <PageShell narrow className="py-16 text-center">
         <h1 className="text-2xl font-bold">My Team</h1>
-        <p className="mt-3 text-zinc-400">
+        <p className="mt-3 text-muted">
           Sign in to connect your Sleeper or ESPN league and see your roster here.
         </p>
         <Link href="/login?next=/my-team" className="mt-8 inline-block">
           <Button>Sign in</Button>
         </Link>
-      </main>
+      </PageShell>
     );
   }
 
@@ -646,56 +660,51 @@ export default function MyTeamPage() {
   const active = team?.connection;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">My Team</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            {active
-              ? `${active.team_name ?? active.league_name} · ${active.scoring_preset.toUpperCase()} · ${active.platform}`
-              : "Connect a fantasy league to see your roster."}
-          </p>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          {selected.length > 0 && (
-            <Link href={`/compare?ids=${selected.join(",")}`}>
-              <Button size="sm">Compare selected ({selected.length})</Button>
-            </Link>
-          )}
-          {active && (
+    <PageShell>
+      <PageHeader
+        title="My Team"
+        description={
+          active
+            ? `${active.team_name ?? active.league_name} · ${active.scoring_preset.toUpperCase()} · ${active.platform}`
+            : "Connect a fantasy league to see your roster."
+        }
+        actions={
+          <>
+            {active && (
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={busy}
+                onClick={() =>
+                  run(async () => {
+                    const res = await syncConnection(active.id);
+                    setMessage(
+                      `Synced ${res.rostered} players` +
+                        (res.unmatched_player_ids.length
+                          ? ` (${res.unmatched_player_ids.length} unmatched)`
+                          : ""),
+                    );
+                  })
+                }
+              >
+                Sync now
+              </Button>
+            )}
             <Button
               size="sm"
               variant="outline"
-              disabled={busy}
-              onClick={() =>
-                run(async () => {
-                  const res = await syncConnection(active.id);
-                  setMessage(
-                    `Synced ${res.rostered} players` +
-                      (res.unmatched_player_ids.length
-                        ? ` (${res.unmatched_player_ids.length} unmatched)`
-                        : ""),
-                  );
-                })
-              }
+              onClick={() => setShowConnect((v) => !v)}
             >
-              Sync now
+              {showConnect ? "Hide connect" : "Add league"}
             </Button>
-          )}
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setShowConnect((v) => !v)}
-          >
-            {showConnect ? "Hide connect" : "Add league"}
-          </Button>
-        </div>
-      </div>
+          </>
+        }
+      />
 
-      {message && <p className="mt-4 text-sm text-emerald-400">{message}</p>}
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {message && <p className="mt-4 text-sm text-accent">{message}</p>}
+      {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
       {active?.needs_reauth && (
-        <div className="mt-4 rounded-lg border border-amber-800/80 bg-amber-950/40 px-4 py-3 text-sm text-amber-100">
+        <div className="attention-pulse mt-4 rounded-lg border border-amber-600/40 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           ESPN cookies expired or were rejected. Reconnect this league with fresh{" "}
           <span className="font-mono">espn_s2</span> / <span className="font-mono">SWID</span>{" "}
           values (Add league → Connect ESPN).
@@ -732,12 +741,12 @@ export default function MyTeamPage() {
               className={cn(
                 "rounded-lg border px-3 py-2 text-left text-sm transition-colors",
                 c.is_active_league
-                  ? "border-emerald-700 bg-emerald-950/40 text-emerald-200"
-                  : "border-zinc-700 text-zinc-300 hover:bg-zinc-900",
+                  ? "border-accent/50 bg-accent/5 text-ink"
+                  : "border-line text-ink/80 hover:bg-paper",
               )}
             >
               <span className="block font-medium">{c.league_name ?? c.league_id}</span>
-              <span className="text-xs text-zinc-500">
+              <span className="text-xs text-muted">
                 {c.team_name ?? "Team"} · {c.scoring_preset.toUpperCase()}
                 {c.needs_reauth ? " · needs re-auth" : ""}
               </span>
@@ -747,10 +756,12 @@ export default function MyTeamPage() {
       )}
 
       {loading ? (
-        <p className="mt-12 text-center text-zinc-500">Loading roster…</p>
+        <div className="mt-8">
+          <TableSkeleton rows={6} cols={5} />
+        </div>
       ) : !active ? (
         !showConnect && (
-          <p className="mt-12 text-center text-sm text-zinc-500">
+          <p className="mt-12 text-center text-sm text-muted">
             No league connected yet. Use Add league to get started.
           </p>
         )
@@ -788,12 +799,12 @@ export default function MyTeamPage() {
             }
           />
           {active.last_synced_at && (
-            <p className="mt-4 text-xs text-zinc-500">
+            <p className="mt-4 text-xs text-muted">
               Last synced {new Date(active.last_synced_at).toLocaleString()}
               {" · "}
               <button
                 type="button"
-                className="text-red-400 hover:underline"
+                className="text-red-700 hover:underline"
                 disabled={busy}
                 onClick={() =>
                   run(async () => {
@@ -811,6 +822,7 @@ export default function MyTeamPage() {
       )}
 
       <TargetsSection />
-    </main>
+      <StickyCompareBar selected={selected} onClear={() => setSelected([])} />
+    </PageShell>
   );
 }

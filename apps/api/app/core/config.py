@@ -26,6 +26,10 @@ class Settings(BaseSettings):
     # Fernet key (url-safe base64) for encrypting ESPN cookies. Required for ESPN connections.
     connection_encryption_key: str = ""
 
+    # Gemini API key for AI start/sit chat (optional server fallback; users can save their own key)
+    gemini_api_key: str = ""
+    gemini_model: str = "gemini-2.5-flash"
+
     def cors_origins_list(self) -> list[str]:
         return [o.strip() for o in self.cors_origins.split(",") if o.strip()]
 

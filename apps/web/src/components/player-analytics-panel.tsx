@@ -1,7 +1,8 @@
 "use client";
 
 import { TrendChart } from "@/components/trend-chart";
-import { cn, matchupRankClass, ordinal } from "@/lib/utils";
+import { WeekWindowChips, weekWindowLabel } from "@/components/week-window-chips";
+import { matchupChipClass, ordinal } from "@/lib/utils";
 import type { NextOpponent, PlayerAnalytics, PlayerComparison } from "@/types/api";
 import { TrendingDown, TrendingUp } from "lucide-react";
 
@@ -11,7 +12,7 @@ function matchupHint(next: NextOpponent, position: string | null) {
   const allowed =
     next.defense_fpts_allowed != null ? ` · ${next.defense_fpts_allowed} pts/g allowed` : "";
   return (
-    <span className={cn(matchupRankClass(next.defense_rank))}>
+    <span className={matchupChipClass(next.defense_rank)}>
       {ordinal(next.defense_rank)} toughest{total} vs {position}
       {allowed}
     </span>
@@ -28,10 +29,10 @@ function MetricCard({
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3">
-      <p className="text-xs uppercase tracking-wide text-zinc-500">{label}</p>
+    <div className="lift rounded-lg border border-line bg-surface px-4 py-3">
+      <p className="text-xs uppercase tracking-wide text-muted">{label}</p>
       <p className="mt-1 text-xl font-semibold tabular-nums">{value}</p>
-      {hint && <p className="mt-1 text-xs text-zinc-500">{hint}</p>}
+      {hint && <p className="mt-1 text-xs text-muted">{hint}</p>}
     </div>
   );
 }
@@ -39,25 +40,29 @@ function MetricCard({
 export function PlayerAnalyticsPanel({
   analytics,
   seasonTrend,
+  chartLastN,
+  onChartLastNChange,
   loading,
   error,
 }: {
   analytics: PlayerAnalytics | null;
   /** Single-player comparison: the chart's week-by-week season. */
   seasonTrend: PlayerComparison | null;
+  chartLastN: number | null;
+  onChartLastNChange: (lastN: number | null) => void;
   loading: boolean;
   error: string | null;
 }) {
   if (loading) {
     return (
       <section className="mt-10 animate-pulse">
-        <div className="h-6 w-40 rounded bg-zinc-800" />
+        <div className="h-6 w-40 rounded bg-line" />
         <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
           {[1, 2, 3, 4, 5].map((i) => (
-            <div key={i} className="h-20 rounded-lg bg-zinc-800/80" />
+            <div key={i} className="h-20 rounded-lg bg-line/60" />
           ))}
         </div>
-        <div className="mt-6 h-72 rounded-lg bg-zinc-800/50" />
+        <div className="mt-6 h-72 rounded-lg bg-line/40" />
       </section>
     );
   }
@@ -66,7 +71,7 @@ export function PlayerAnalyticsPanel({
     return (
       <section className="mt-10">
         <h2 className="text-lg font-semibold">Analytics</h2>
-        <p className="mt-4 rounded-lg border border-red-900/50 bg-red-950/30 px-4 py-3 text-sm text-red-300">
+        <p className="mt-4 rounded-lg border border-red-600/30 bg-red-50 px-4 py-3 text-sm text-red-800">
           {error}
         </p>
       </section>
@@ -89,7 +94,7 @@ export function PlayerAnalyticsPanel({
   return (
     <section className="mt-10">
       <h2 className="text-lg font-semibold">Analytics</h2>
-      <p className="mt-1 text-sm text-zinc-500">
+      <p className="mt-1 text-sm text-muted">
         Last {analytics.last_n_games} games · {analytics.metric_label}
       </p>
 
@@ -115,11 +120,11 @@ export function PlayerAnalyticsPanel({
           value={trendLabel}
           hint={
             trend != null && trend > 0 ? (
-              <span className="inline-flex items-center gap-1 text-emerald-400">
+              <span className="inline-flex items-center gap-1 text-emerald-700">
                 <TrendingUp className="h-3 w-3" /> Hot stretch
               </span>
             ) : trend != null && trend < 0 ? (
-              <span className="inline-flex items-center gap-1 text-amber-400">
+              <span className="inline-flex items-center gap-1 text-amber-700">
                 <TrendingDown className="h-3 w-3" /> Cooling off
               </span>
             ) : undefined
@@ -146,10 +151,14 @@ export function PlayerAnalyticsPanel({
       </div>
 
       {seasonTrend && seasonTrend.players[0] && (
-        <div className="mt-6 rounded-xl border border-zinc-800 bg-zinc-900/30 p-4">
-          <p className="mb-4 text-sm font-medium text-zinc-400">
-            {seasonTrend.season} season by week · {seasonTrend.metric_label}
-          </p>
+        <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+          <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <p className="text-sm font-medium text-muted">
+              {seasonTrend.season} · {weekWindowLabel(chartLastN)}
+              {chartLastN != null ? " (completed)" : ""} · {seasonTrend.metric_label}
+            </p>
+            <WeekWindowChips value={chartLastN} onChange={onChartLastNChange} />
+          </div>
           <TrendChart
             series={[
               {

@@ -19,6 +19,10 @@ class UserOut(BaseModel):
         default="ppr",
         description="Scoring preset of the active fantasy connection; ppr when there is none",
     )
+    has_ai_key: bool = Field(
+        default=False,
+        description="Whether the user has saved their own Gemini API key",
+    )
 
     model_config = {"from_attributes": True}
 

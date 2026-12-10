@@ -18,4 +18,5 @@ def user_out(db: Session, user: User) -> UserOut:
         name=user.name,
         oauth_provider=user.oauth_provider,
         default_scoring=scoring,
+        has_ai_key=bool(user.ai_api_key_encrypted),
     )

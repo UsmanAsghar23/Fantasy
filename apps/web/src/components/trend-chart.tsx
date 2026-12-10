@@ -51,7 +51,7 @@ function WeekTick({
   const week = payload?.value ?? 0;
   return (
     <g transform={`translate(${x},${y})`}>
-      <text dy={12} textAnchor="middle" fill="#a1a1aa" fontSize={11}>
+      <text dy={12} textAnchor="middle" fill="#5c5a56" fontSize={11}>
         {week}
       </text>
       {(byeColors.get(week) ?? []).map((color, i) => (
@@ -110,18 +110,18 @@ export function TrendChart({
       <div className="order-last mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:order-first sm:mb-3 sm:mt-0">
         {lines.length > 1 &&
           lines.map((line) => (
-            <span key={line.id} className="inline-flex items-center gap-1.5 text-zinc-300">
+            <span key={line.id} className="inline-flex items-center gap-1.5 text-ink/80">
               <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: line.color }} />
               {line.name}
             </span>
           ))}
         {hasAverages && hasValues && (
-          <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-zinc-400">
+          <label className="ml-auto inline-flex cursor-pointer items-center gap-1.5 text-muted">
             <input
               type="checkbox"
               checked={showAverages}
               onChange={(e) => setShowAverages(e.target.checked)}
-              className="accent-emerald-500"
+              className="accent-red-600"
             />
             Season average
           </label>
@@ -129,7 +129,7 @@ export function TrendChart({
       </div>
 
       {!hasValues ? (
-        <p className="rounded-lg border border-dashed border-zinc-700 py-12 text-center text-sm text-zinc-500">
+        <p className="rounded-lg border border-dashed border-line py-12 text-center text-sm text-muted">
           No games played in this range yet.
         </p>
       ) : (
@@ -140,20 +140,20 @@ export function TrendChart({
             initialDimension={{ width: 600, height: 288 }}
           >
             <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#3f3f46" />
+              <CartesianGrid strokeDasharray="3 3" stroke="#d9d5cc" />
               <XAxis
                 dataKey="week"
                 interval={0}
                 height={24 + maxByes * 10}
                 tick={(props) => <WeekTick {...props} byeColors={byeColors} />}
               />
-              <YAxis tick={{ fill: "#a1a1aa", fontSize: 11 }} width={40} />
+              <YAxis tick={{ fill: "#5c5a56", fontSize: 11 }} width={40} />
               <Tooltip
-                cursor={{ stroke: "#52525b" }}
+                cursor={{ stroke: "#bdb7ab" }}
                 content={({ active, label }) =>
                   active ? (
-                    <div className="rounded-lg border border-zinc-700 bg-zinc-900 px-3 py-2 text-xs shadow-lg">
-                      <p className="mb-1 text-zinc-400">
+                    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg">
+                      <p className="mb-1 text-muted">
                         Week {label} · {metricLabel}
                       </p>
                       {lines.map((line) => {
@@ -164,12 +164,12 @@ export function TrendChart({
                               className="h-2 w-2 shrink-0 rounded-full"
                               style={{ backgroundColor: line.color }}
                             />
-                            <span className="max-w-36 truncate text-zinc-300">{line.name}</span>
-                            <span className="ml-auto pl-3 font-medium tabular-nums text-zinc-50">
+                            <span className="max-w-36 truncate text-ink/80">{line.name}</span>
+                            <span className="ml-auto pl-3 font-medium tabular-nums text-ink">
                               {p?.value != null ? p.value : STATUS_TEXT[p?.status ?? "played"]}
                             </span>
                             {p && opponentText(p) && (
-                              <span className="w-14 text-zinc-500">{opponentText(p)}</span>
+                              <span className="w-14 text-muted">{opponentText(p)}</span>
                             )}
                           </p>
                         );
@@ -192,7 +192,7 @@ export function TrendChart({
                           lines.length === 1
                             ? {
                                 value: `Season avg ${line.average}`,
-                                fill: "#a1a1aa",
+                                fill: "#5c5a56",
                                 fontSize: 11,
                                 position: "insideTopRight",
                               }
@@ -208,11 +208,13 @@ export function TrendChart({
                   dataKey={line.key}
                   name={line.name}
                   stroke={line.color}
-                  strokeWidth={2}
+                  strokeWidth={2.5}
                   connectNulls={false}
-                  dot={{ r: 3, fill: line.color, strokeWidth: 0 }}
-                  activeDot={{ r: 5 }}
-                  isAnimationActive={false}
+                  dot={{ r: 3.5, fill: line.color, strokeWidth: 0 }}
+                  activeDot={{ r: 6, strokeWidth: 2, stroke: "#F2F0EB" }}
+                  isAnimationActive
+                  animationDuration={700}
+                  animationEasing="ease-out"
                 />
               ))}
             </LineChart>

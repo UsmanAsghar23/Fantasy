@@ -1,5 +1,6 @@
 "use client";
 
+import { PageShell } from "@/components/page-shell";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
 import { GoogleLogin } from "@react-oauth/google";
@@ -23,26 +24,26 @@ function LoginForm() {
 
   if (user) {
     return (
-      <main className="flex flex-1 items-center justify-center py-24 text-zinc-500">
+      <PageShell className="flex items-center justify-center py-24 text-center text-muted">
         Redirecting…
-      </main>
+      </PageShell>
     );
   }
 
   return (
-    <main className="mx-auto flex max-w-md flex-1 flex-col justify-center gap-8 px-6 py-16">
+    <PageShell narrow className="flex flex-col justify-center gap-8 py-16">
       <div className="text-center">
-        <h1 className="text-2xl font-bold">Sign in</h1>
-        <p className="mt-2 text-sm text-zinc-400">
+        <h1 className="page-title justify-center text-center">Sign in</h1>
+        <p className="mt-2 text-sm text-muted">
           Use Google to connect your fantasy team and save targets.
         </p>
       </div>
 
       {!clientId ? (
-        <div className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-4 text-sm text-amber-200">
-          Set <code className="text-amber-100">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> in{" "}
-          <code className="text-amber-100">apps/web/.env.local</code> (same value as API{" "}
-          <code className="text-amber-100">GOOGLE_CLIENT_ID</code>).
+        <div className="rounded-lg border border-amber-600/40 bg-amber-50 p-4 text-sm text-amber-950">
+          Set <code className="font-mono text-ink">NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> in{" "}
+          <code className="font-mono text-ink">apps/web/.env.local</code> (same value as API{" "}
+          <code className="font-mono text-ink">GOOGLE_CLIENT_ID</code>).
         </div>
       ) : (
         <div className="flex justify-center">
@@ -62,15 +63,15 @@ function LoginForm() {
             }}
             onError={() => setError("Google sign-in failed")}
             useOneTap
-            theme="filled_black"
-            shape="pill"
+            theme="outline"
+            shape="rectangular"
             text="signin_with"
           />
         </div>
       )}
 
       {error && (
-        <p className="text-center text-sm text-red-400" role="alert">
+        <p className="text-center text-sm text-red-700" role="alert">
           {error}
         </p>
       )}
@@ -80,7 +81,7 @@ function LoginForm() {
           <Button variant="ghost">Browse players without signing in</Button>
         </Link>
       </div>
-    </main>
+    </PageShell>
   );
 }
 
@@ -88,9 +89,9 @@ export default function LoginPage() {
   return (
     <Suspense
       fallback={
-        <main className="flex flex-1 items-center justify-center py-24 text-zinc-500">
+        <PageShell className="flex items-center justify-center py-24 text-center text-muted">
           Loading…
-        </main>
+        </PageShell>
       }
     >
       <LoginForm />

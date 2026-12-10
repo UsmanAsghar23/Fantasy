@@ -88,7 +88,11 @@ def get_player_detail(
 
     game_logs = db.scalars(
         select(PlayerGameLog)
-        .where(PlayerGameLog.player_id == player_id, PlayerGameLog.season >= oldest_season)
+        .where(
+            PlayerGameLog.player_id == player_id,
+            PlayerGameLog.season >= oldest_season,
+            PlayerGameLog.season_type == "REG",
+        )
         .order_by(PlayerGameLog.season.desc(), PlayerGameLog.week.desc())
         .limit(game_log_limit)
     ).all()

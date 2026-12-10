@@ -17,6 +17,7 @@ import type {
   TargetsResponse,
   TokenResponse,
   TrendingResponse,
+  User,
 } from "@/types/api";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000";
@@ -242,4 +243,85 @@ export function getTrending(opts: {
   return request<TrendingResponse>(`/waivers/trending?${params}`, {
     auth: true,
   });
+}
+
+export interface AiChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export function saveAiKey(apiKey: string) {
+  return request<User>("/me/ai-key", {
+    method: "PUT",
+    auth: true,
+    body: JSON.stringify({ api_key: apiKey }),
+  });
+}
+
+export function deleteAiKey() {
+  return request<User>("/me/ai-key", {
+    method: "DELETE",
+    auth: true,
+  });
+}
+
+export async function streamAiChat(
+  messages: AiChatMessage[],
+  opts: {
+    playerIds?: string[];
+    onDelta: (text: string) => void;
+    signal?: AbortSignal;
+  },
+): Promise<void> {
+  const token = getToken();
+  const res = await fetch(`${API_URL}/ai/chat`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      messages,
+      player_ids: opts.playerIds ?? [],
+    }),
+    signal: opts.signal,
+  });
+
+  if (!res.ok) {
+    let detail = res.statusText;
+    try {
+      const body = await res.json();
+      if (typeof body.detail === "string") detail = body.detail;
+    } catch {
+      // ignore non-json error body
+    }
+    throw new ApiError(detail, res.status);
+  }
+
+  if (!res.body) return;
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split("\n");
+    buffer = lines.pop() ?? "";
+
+    for (const line of lines) {
+      const trimmed = line.trim();
+      if (!trimmed.startsWith("data: ")) continue;
+      const payload = JSON.parse(trimmed.slice(6)) as
+        | { type: "delta"; text: string }
+        | { type: "done" }
+        | { type: "error"; message: string };
+      if (payload.type === "delta") {
+        opts.onDelta(payload.text);
+      } else if (payload.type === "error") {
+        throw new ApiError(payload.message, 500);
+      }
+    }
+  }
 }

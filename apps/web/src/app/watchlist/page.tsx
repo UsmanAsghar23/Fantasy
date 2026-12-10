@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect } from "react";
+import { PageShell } from "@/components/page-shell";
 
 /** Former watchlist route; targets now live on My Team. */
 export default function WatchlistRedirect() {
@@ -10,8 +11,8 @@ export default function WatchlistRedirect() {
     router.replace("/my-team#targets");
   }, [router]);
   return (
-    <main className="mx-auto max-w-6xl flex-1 px-4 py-16 text-center text-zinc-500">
+    <PageShell className="py-16 text-center text-muted">
       Redirecting to My Team…
-    </main>
+    </PageShell>
   );
 }

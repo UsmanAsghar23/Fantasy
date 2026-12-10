@@ -62,7 +62,11 @@ def get_player_analytics(
     season = current_season(db)
     game_logs = db.scalars(
         select(PlayerGameLog)
-        .where(PlayerGameLog.player_id == player_id, PlayerGameLog.season >= season - 1)
+        .where(
+            PlayerGameLog.player_id == player_id,
+            PlayerGameLog.season >= season - 1,
+            PlayerGameLog.season_type == "REG",
+        )
         .order_by(PlayerGameLog.season.desc(), PlayerGameLog.week.desc())
         .limit(max(chart_games, last_n))
     ).all()

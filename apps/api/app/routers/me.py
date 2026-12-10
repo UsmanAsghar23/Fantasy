@@ -1,14 +1,17 @@
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Response, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy.orm import Session
 
+from app.core.crypto import EncryptionNotConfigured, encrypt_secret
 from app.db.session import get_db
 from app.deps.auth import get_current_user
 from app.models.user import User
+from app.schemas.ai import AiKeyRequest
+from app.schemas.auth import UserOut
 from app.schemas.player import PlayerSummary
 from app.schemas.team import MyTeam, TargetsResponse
-from app.services import targets_service, team_service
+from app.services import targets_service, team_service, user_service
 
 router = APIRouter(prefix="/me", tags=["me"])
 
@@ -48,3 +51,38 @@ def remove_target(
     current_user: User = Depends(get_current_user),
 ) -> None:
     targets_service.remove_target(db, current_user, player_id)
+
+
+@router.put("/ai-key", response_model=UserOut)
+def set_ai_key(
+    body: AiKeyRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserOut:
+    key = body.api_key.strip()
+    if not key or any(ch.isspace() for ch in key):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Paste a single Google Gemini API key with no spaces",
+        )
+    try:
+        current_user.ai_api_key_encrypted = encrypt_secret(key)
+    except EncryptionNotConfigured as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=str(exc),
+        ) from exc
+    db.commit()
+    db.refresh(current_user)
+    return user_service.user_out(db, current_user)
+
+
+@router.delete("/ai-key", response_model=UserOut)
+def delete_ai_key(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> UserOut:
+    current_user.ai_api_key_encrypted = None
+    db.commit()
+    db.refresh(current_user)
+    return user_service.user_out(db, current_user)

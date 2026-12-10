@@ -2,14 +2,13 @@
 
 import { InjuryBadge } from "@/components/injury-badge";
 import { PlayerHeadshot } from "@/components/player-headshot";
+import { PageHeader, PageShell } from "@/components/page-shell";
+import { TableSkeleton } from "@/components/skeleton";
+import { StickyCompareBar } from "@/components/sticky-compare-bar";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
-import {
-  ApiError,
-  addTarget,
-  getTrending,
-} from "@/lib/api";
-import { cn, matchupRankClass, ordinal } from "@/lib/utils";
+import { ApiError, addTarget, getTrending } from "@/lib/api";
+import { cn, matchupChipClass, ordinal } from "@/lib/utils";
 import {
   MAX_COMPARE,
   POSITIONS,
@@ -18,7 +17,7 @@ import {
   type TrendingResponse,
 } from "@/types/api";
 import Link from "next/link";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react";
 
 export default function WaiversPage() {
   const { user } = useAuth();
@@ -30,17 +29,17 @@ export default function WaiversPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+  const [, startTransition] = useTransition();
 
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      setData(
-        await getTrending({
-          type: kind,
-          availableOnly: availableOnly && !!user,
-        }),
-      );
+      const res = await getTrending({
+        type: kind,
+        availableOnly: availableOnly && !!user,
+      });
+      startTransition(() => setData(res));
     } catch (e) {
       setError(e instanceof ApiError ? e.message : "Failed to load trending");
     } finally {
@@ -84,20 +83,11 @@ export default function WaiversPage() {
   }
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Waivers</h1>
-          <p className="mt-1 text-sm text-zinc-400">
-            Players trending on Sleeper in the last 24 hours.
-          </p>
-        </div>
-        {selected.length > 0 && (
-          <Link href={`/compare?ids=${selected.join(",")}`}>
-            <Button size="sm">Compare selected ({selected.length})</Button>
-          </Link>
-        )}
-      </div>
+    <PageShell>
+      <PageHeader
+        title="Waivers"
+        description="Players trending on Sleeper in the last 24 hours."
+      />
 
       <div className="mt-6 flex flex-wrap items-center gap-2">
         {(["add", "drop"] as const).map((t) => (
@@ -113,7 +103,7 @@ export default function WaiversPage() {
         <select
           value={position}
           onChange={(e) => setPosition(e.target.value as Position | "ALL")}
-          className="rounded-lg border border-zinc-700 bg-zinc-950 px-3 py-2 text-sm"
+          className="rounded-lg border border-line bg-paper px-3 py-2 text-sm transition-colors"
           aria-label="Filter by position"
         >
           <option value="ALL">All positions</option>
@@ -124,29 +114,36 @@ export default function WaiversPage() {
           ))}
         </select>
         {user && data?.has_active_league && (
-          <label className="ml-2 flex items-center gap-2 text-sm text-zinc-300">
+          <label className="ml-2 flex items-center gap-2 text-sm text-ink/80">
             <input
               type="checkbox"
               checked={availableOnly}
               onChange={(e) => setAvailableOnly(e.target.checked)}
-              className="h-4 w-4 accent-emerald-500"
+              className="h-4 w-4 accent-red-600"
             />
             Available in your league
           </label>
         )}
       </div>
 
-      {message && <p className="mt-4 text-sm text-emerald-400">{message}</p>}
-      {error && <p className="mt-4 text-sm text-red-400">{error}</p>}
+      {message && <p className="mt-4 text-sm text-accent">{message}</p>}
+      {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
 
-      {loading ? (
-        <p className="mt-12 text-center text-zinc-500">Loading trending…</p>
+      {loading && items.length === 0 ? (
+        <div className="mt-6">
+          <TableSkeleton rows={8} cols={5} />
+        </div>
       ) : items.length === 0 ? (
-        <p className="mt-12 text-center text-sm text-zinc-500">No trending players matched.</p>
+        <p className="mt-12 text-center text-sm text-muted">No trending players matched.</p>
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border border-zinc-800">
+        <div
+          className={cn(
+            "mt-6 overflow-x-auto rounded-xl border border-line transition-opacity duration-200",
+            loading && "opacity-60",
+          )}
+        >
           <table className="w-full text-left text-sm">
-            <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase tracking-wide text-zinc-500">
+            <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
               <tr>
                 <th className="w-10 py-3 pl-4">
                   <span className="sr-only">Select</span>
@@ -160,13 +157,14 @@ export default function WaiversPage() {
               </tr>
             </thead>
             <tbody>
-              {items.map((p) => (
+              {items.map((p, i) => (
                 <tr
                   key={p.player_id}
                   className={cn(
-                    "border-t border-zinc-800/80",
+                    "row-enter border-t border-line hover:bg-paper",
                     p.rostered_in_league && "opacity-60",
                   )}
+                  style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
                 >
                   <td className="py-2 pl-4">
                     <input
@@ -176,7 +174,7 @@ export default function WaiversPage() {
                         !selected.includes(p.player_id) && selected.length >= MAX_COMPARE
                       }
                       onChange={() => toggleSelected(p.player_id)}
-                      className="h-4 w-4 accent-emerald-500 disabled:opacity-30"
+                      className="h-4 w-4 accent-red-600 disabled:opacity-30"
                       aria-label={`Select ${p.name}`}
                     />
                   </td>
@@ -186,11 +184,11 @@ export default function WaiversPage() {
                       <div className="min-w-0">
                         <Link
                           href={`/players/${p.player_id}`}
-                          className="block truncate font-medium text-emerald-400 hover:underline"
+                          className="block truncate font-medium text-accent hover:underline"
                         >
                           {p.name}
                         </Link>
-                        <span className="text-xs text-zinc-500">
+                        <span className="text-xs text-muted">
                           {p.position ?? "—"} · {p.team ?? "FA"}
                           {p.rostered_in_league ? " · rostered" : ""}
                         </span>
@@ -201,21 +199,23 @@ export default function WaiversPage() {
                   <td className="px-4 py-2 text-right tabular-nums">{p.count}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{p.season_avg ?? "—"}</td>
                   <td className="px-4 py-2 text-right tabular-nums">{p.last3_avg ?? "—"}</td>
-                  <td className="px-4 py-2 whitespace-nowrap">
+                  <td className="px-4 py-2">
                     {p.next_opponent ? (
-                      <>
+                      <span
+                        className={matchupChipClass(p.next_opponent_rank_vs_pos)}
+                        title={
+                          p.next_opponent_rank_vs_pos != null
+                            ? `${ordinal(p.next_opponent_rank_vs_pos)} vs ${p.position}`
+                            : undefined
+                        }
+                      >
                         {p.next_opponent}
                         {p.next_opponent_rank_vs_pos != null && (
-                          <span
-                            className={cn(
-                              "ml-1 text-xs",
-                              matchupRankClass(p.next_opponent_rank_vs_pos),
-                            )}
-                          >
-                            ({ordinal(p.next_opponent_rank_vs_pos)} vs {p.position})
+                          <span className="ml-1 opacity-80">
+                            · {ordinal(p.next_opponent_rank_vs_pos)}
                           </span>
                         )}
-                      </>
+                      </span>
                     ) : (
                       "—"
                     )}
@@ -237,9 +237,11 @@ export default function WaiversPage() {
         </div>
       )}
 
-      <p className="mt-6 text-xs text-zinc-500">
+      <p className="mt-6 text-xs text-muted">
         {data?.attribution ?? "Trending data from Sleeper"}
       </p>
-    </main>
+
+      <StickyCompareBar selected={selected} onClear={() => setSelected([])} />
+    </PageShell>
   );
 }

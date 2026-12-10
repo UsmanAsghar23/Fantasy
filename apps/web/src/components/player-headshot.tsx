@@ -13,7 +13,7 @@ export function PlayerHeadshot({
   className?: string;
 }) {
   const classes = cn(
-    "shrink-0 rounded-full border border-zinc-800 bg-zinc-800 object-cover",
+    "shrink-0 rounded-full border border-line bg-line object-cover",
     className,
   );
   if (!src) {
@@ -24,7 +24,7 @@ export function PlayerHeadshot({
       .join("");
     return (
       <span
-        className={cn(classes, "flex items-center justify-center text-xs text-zinc-400")}
+        className={cn(classes, "flex items-center justify-center text-xs text-muted")}
         style={{ width: size, height: size }}
       >
         {initials}

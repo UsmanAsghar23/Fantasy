@@ -1,6 +1,8 @@
 "use client";
 
+import { GameLogsTable } from "@/components/game-logs-table";
 import { InjuryBadge } from "@/components/injury-badge";
+import { PageShell } from "@/components/page-shell";
 import { PlayerAnalyticsPanel } from "@/components/player-analytics-panel";
 import { PlayerHeadshot } from "@/components/player-headshot";
 import { Button } from "@/components/ui/button";
@@ -32,6 +34,7 @@ export default function PlayerDetailPage() {
   const [analyticsError, setAnalyticsError] = useState<string | null>(null);
   const [watchMsg, setWatchMsg] = useState<string | null>(null);
   const [selectedSeason, setSelectedSeason] = useState<number | null>(null);
+  const [chartLastN, setChartLastN] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -39,13 +42,12 @@ export default function PlayerDetailPage() {
     setError(null);
     setAnalyticsError(null);
 
-    const playerPromise = getPlayer(id, 15).then((data) => {
+    const playerPromise = getPlayer(id, 40).then((data) => {
       setPlayer(data);
+      const initialSeason =
+        data.season_stats[0]?.season ?? data.recent_game_logs[0]?.season ?? null;
+      setSelectedSeason(initialSeason);
       setLoading(false);
-      // Chart the season of the latest game log, so the offseason still shows last season.
-      comparePlayers([id], { season: data.recent_game_logs[0]?.season })
-        .then(setSeasonTrend)
-        .catch(() => setSeasonTrend(null));
     }).catch((e) => {
       setError(e instanceof ApiError ? e.message : "Failed to load player");
       setLoading(false);
@@ -71,6 +73,27 @@ export default function PlayerDetailPage() {
     load();
   }, [load]);
 
+  useEffect(() => {
+    if (selectedSeason == null) {
+      setSeasonTrend(null);
+      return;
+    }
+    let cancelled = false;
+    comparePlayers([id], {
+      season: selectedSeason,
+      last_n: chartLastN ?? undefined,
+    })
+      .then((res) => {
+        if (!cancelled) setSeasonTrend(res);
+      })
+      .catch(() => {
+        if (!cancelled) setSeasonTrend(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, selectedSeason, chartLastN]);
+
   async function handleAddTarget() {
     if (!user) return;
     setWatchMsg(null);
@@ -82,35 +105,44 @@ export default function PlayerDetailPage() {
     }
   }
 
+  function selectSeason(season: number) {
+    setSelectedSeason(season);
+  }
+
   if (loading) {
     return (
-      <main className="mx-auto max-w-6xl flex-1 px-4 py-16 text-center text-zinc-500 sm:px-6">
+      <PageShell className="py-16 text-center text-muted">
         Loading player…
-      </main>
+      </PageShell>
     );
   }
 
   if (error || !player) {
     return (
-      <main className="mx-auto max-w-6xl flex-1 px-4 py-16 sm:px-6">
-        <p className="text-red-400">{error ?? "Player not found"}</p>
-        <Link href="/players" className="mt-4 inline-block text-emerald-400 hover:underline">
+      <PageShell className="py-16">
+        <p className="text-red-700">{error ?? "Player not found"}</p>
+        <Link href="/players" className="mt-4 inline-block text-accent hover:underline">
           ← Back to search
         </Link>
-      </main>
+      </PageShell>
     );
   }
 
   const seasonStat =
     player.season_stats.find((s) => s.season === selectedSeason) ?? player.season_stats[0];
+  const activeSeason = selectedSeason ?? seasonStat?.season ?? null;
+  const seasonGameLogs = player.recent_game_logs.filter(
+    (log) =>
+      (log.season_type ?? "REG") === "REG" &&
+      (activeSeason == null || log.season === activeSeason),
+  );
   const statKeys = statKeysFor(player.position);
-  const latestSeason = player.recent_game_logs[0]?.season;
 
   return (
-    <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
+    <PageShell>
       <Link
         href="/players"
-        className="text-sm text-zinc-500 hover:text-zinc-300"
+        className="text-sm text-muted hover:text-ink"
       >
         ← Players
       </Link>
@@ -120,10 +152,12 @@ export default function PlayerDetailPage() {
           <PlayerHeadshot name={player.name} src={player.headshot_url} size={72} />
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-3xl font-bold">{player.name}</h1>
+              <h1 className="font-display text-3xl font-semibold uppercase tracking-wide">
+                {player.name}
+              </h1>
               <InjuryBadge status={player.injury_status} />
             </div>
-            <p className="mt-2 text-zinc-400">
+            <p className="mt-2 text-muted">
               {player.position ?? "—"} · {player.team_abbreviation ?? "Free agent"}
               {player.bye_week ? ` · Bye week ${player.bye_week}` : ""}
             </p>
@@ -146,12 +180,14 @@ export default function PlayerDetailPage() {
         </div>
       </div>
       {watchMsg && (
-        <p className="mt-2 text-sm text-emerald-400">{watchMsg}</p>
+        <p className="mt-2 text-sm text-accent">{watchMsg}</p>
       )}
 
       <PlayerAnalyticsPanel
         analytics={analytics}
         seasonTrend={seasonTrend}
+        chartLastN={chartLastN}
+        onChartLastNChange={setChartLastN}
         loading={analyticsLoading}
         error={analyticsError}
       />
@@ -163,18 +199,18 @@ export default function PlayerDetailPage() {
               {seasonStat.season} season ({seasonStat.games_played} games)
             </h2>
             {player.season_stats.length > 1 && (
-              <div className="flex gap-2">
+              <select
+                value={String(seasonStat.season)}
+                onChange={(e) => selectSeason(Number(e.target.value))}
+                className="h-8 rounded-lg border border-line bg-surface px-2 text-sm text-ink"
+                aria-label="Season"
+              >
                 {player.season_stats.map((s) => (
-                  <Button
-                    key={s.season}
-                    size="sm"
-                    variant={s.season === seasonStat.season ? "default" : "outline"}
-                    onClick={() => setSelectedSeason(s.season)}
-                  >
-                    {s.season}
-                  </Button>
+                  <option key={s.season} value={s.season}>
+                    {s.season} season
+                  </option>
                 ))}
-              </div>
+              </select>
             )}
           </div>
           <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -183,9 +219,9 @@ export default function PlayerDetailPage() {
               .map((key) => (
                 <div
                   key={key}
-                  className="rounded-lg border border-zinc-800 bg-zinc-900/50 px-4 py-3"
+                  className="rounded-lg border border-line bg-surface px-4 py-3"
                 >
-                  <p className="text-xs uppercase tracking-wide text-zinc-500">
+                  <p className="text-xs uppercase tracking-wide text-muted">
                     {statLabel(key)}
                   </p>
                   <p className="mt-1 text-xl font-semibold tabular-nums">
@@ -198,52 +234,24 @@ export default function PlayerDetailPage() {
       ) : (
         <section className="mt-10">
           <h2 className="text-lg font-semibold">Season stats</h2>
-          <p className="mt-4 text-sm text-zinc-500">No season stats synced yet.</p>
+          <p className="mt-4 text-sm text-muted">No season stats synced yet.</p>
         </section>
       )}
 
       <section className="mt-10">
-        <h2 className="text-lg font-semibold">Recent games</h2>
-        {player.recent_game_logs.length === 0 ? (
-          <p className="mt-4 text-sm text-zinc-500">No game logs yet.</p>
+        <h2 className="text-lg font-semibold">
+          Recent games{activeSeason ? ` · ${activeSeason}` : ""}
+        </h2>
+        {seasonGameLogs.length === 0 ? (
+          <p className="mt-4 text-sm text-muted">
+            {activeSeason
+              ? `No game logs for ${activeSeason}.`
+              : "No game logs yet."}
+          </p>
         ) : (
-          <div className="mt-4 overflow-x-auto rounded-xl border border-zinc-800">
-            <table className="w-full text-left text-sm">
-              <thead className="border-b border-zinc-800 bg-zinc-900/80 text-xs uppercase text-zinc-500">
-                <tr>
-                  <th className="px-4 py-3">Wk</th>
-                  <th className="px-4 py-3">Opp</th>
-                  {statKeys.map((key) => (
-                    <th key={key} className="px-4 py-3 whitespace-nowrap text-right">
-                      {statLabel(key)}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {player.recent_game_logs.map((log) => (
-                  <tr key={`${log.season}-${log.week}`} className="border-t border-zinc-800/80">
-                    <td className="px-4 py-3 whitespace-nowrap text-zinc-300 tabular-nums">
-                      {log.season !== latestSeason ? `'${String(log.season).slice(2)} ` : ""}
-                      {log.week}
-                    </td>
-                    <td className="px-4 py-3 whitespace-nowrap">
-                      {log.opponent_abbreviation
-                        ? `${log.home_away === "A" ? "@ " : ""}${log.opponent_abbreviation}`
-                        : "—"}
-                    </td>
-                    {statKeys.map((key) => (
-                      <td key={key} className="px-4 py-3 text-right tabular-nums text-zinc-300">
-                        {formatStat(log.stats[key])}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <GameLogsTable logs={seasonGameLogs} statKeys={statKeys} />
         )}
       </section>
-    </main>
+    </PageShell>
   );
 }

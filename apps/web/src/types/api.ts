@@ -137,6 +137,7 @@ export interface User {
   name: string | null;
   oauth_provider: string | null;
   default_scoring: ScoringPreset;
+  has_ai_key: boolean;
 }
 
 export interface TokenResponse {
