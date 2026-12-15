@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { cn } from "@/lib/utils";
 
 const STYLES: Record<string, string> = {
   Questionable: "border-amber-600/50 bg-amber-50 text-amber-800",
@@ -6,7 +7,18 @@ const STYLES: Record<string, string> = {
 };
 const SEVERE = "border-red-600/50 bg-red-50 text-red-800";
 
+const LABELS: Record<string, string> = {
+  "Injured Reserve": "IR",
+  "Injury Reserve": "IR",
+  Out: "Out",
+};
+
 export function InjuryBadge({ status }: { status: string | null }) {
   if (!status) return null;
-  return <Badge className={STYLES[status] ?? SEVERE}>{status}</Badge>;
+  const label = LABELS[status] ?? status;
+  return (
+    <Badge className={cn("shrink-0 whitespace-nowrap", STYLES[status] ?? SEVERE)}>
+      {label}
+    </Badge>
+  );
 }

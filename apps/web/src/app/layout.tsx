@@ -1,6 +1,7 @@
 import { AiChatDrawer } from "@/components/ai-chat-drawer";
 import { Header } from "@/components/header";
 import { Providers } from "@/components/providers";
+import { SiteFooter } from "@/components/site-footer";
 import type { Metadata } from "next";
 import { Geist_Mono, Oswald, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
@@ -41,6 +42,7 @@ export default function RootLayout({
         <Providers>
           <Header />
           {children}
+          <SiteFooter />
           <AiChatDrawer />
         </Providers>
       </body>

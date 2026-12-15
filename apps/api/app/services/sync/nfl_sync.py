@@ -626,4 +626,9 @@ def sync_nfl(
     db.execute(delete(PlayerGameLog).where(PlayerGameLog.season < oldest))
     db.execute(delete(DefenseVsPosition).where(DefenseVsPosition.season < oldest))
     db.commit()
+    from app.services.player_service import clear_list_cache
+    from app.services.season import clear_cache as clear_season_cache
+
+    clear_season_cache()
+    clear_list_cache()
     return counts

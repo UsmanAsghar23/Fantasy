@@ -11,7 +11,7 @@ def _auth_headers(db_session) -> tuple[User, dict[str, str]]:
     user = User(id=uuid.uuid4(), email=f"ai-{uuid.uuid4().hex[:8]}@test.dev")
     db_session.add(user)
     db_session.flush()
-    token = create_access_token(user.id)
+    token = create_access_token(user_id=user.id, email=user.email)
     return user, {"Authorization": f"Bearer {token}"}
 
 

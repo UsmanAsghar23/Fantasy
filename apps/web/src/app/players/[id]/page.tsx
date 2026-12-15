@@ -142,28 +142,28 @@ export default function PlayerDetailPage() {
     <PageShell>
       <Link
         href="/players"
-        className="text-sm text-muted hover:text-ink"
+        className="text-sm text-muted transition-colors hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
       >
         ← Players
       </Link>
 
-      <div className="mt-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-4">
+      <div className="mt-8 flex flex-wrap items-start justify-between gap-6">
+        <div className="flex items-center gap-5">
           <PlayerHeadshot name={player.name} src={player.headshot_url} size={72} />
           <div>
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="font-display text-3xl font-semibold uppercase tracking-wide">
+              <h1 className="font-display text-3xl font-semibold uppercase tracking-wide text-ink">
                 {player.name}
               </h1>
               <InjuryBadge status={player.injury_status} />
             </div>
-            <p className="mt-2 text-muted">
+            <p className="mt-2.5 text-muted">
               {player.position ?? "—"} · {player.team_abbreviation ?? "Free agent"}
               {player.bye_week ? ` · Bye week ${player.bye_week}` : ""}
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-2.5">
           <Link href={`/compare?ids=${id}`}>
             <Button variant="outline">
               <GitCompareArrows className="mr-2 h-4 w-4" />
@@ -180,7 +180,7 @@ export default function PlayerDetailPage() {
         </div>
       </div>
       {watchMsg && (
-        <p className="mt-2 text-sm text-accent">{watchMsg}</p>
+        <p className="mt-3 text-sm text-accent">{watchMsg}</p>
       )}
 
       <PlayerAnalyticsPanel
@@ -193,16 +193,16 @@ export default function PlayerDetailPage() {
       />
 
       {seasonStat ? (
-        <section className="mt-10">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">
+        <section className="mt-12">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
               {seasonStat.season} season ({seasonStat.games_played} games)
             </h2>
             {player.season_stats.length > 1 && (
               <select
                 value={String(seasonStat.season)}
                 onChange={(e) => selectSeason(Number(e.target.value))}
-                className="h-8 rounded-lg border border-line bg-surface px-2 text-sm text-ink"
+                className="pill-select"
                 aria-label="Season"
               >
                 {player.season_stats.map((s) => (
@@ -213,18 +213,18 @@ export default function PlayerDetailPage() {
               </select>
             )}
           </div>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-4">
             {[...statKeys, "fpts_half", "fpts_std"]
               .filter((key, i, keys) => keys.indexOf(key) === i)
               .map((key) => (
                 <div
                   key={key}
-                  className="rounded-lg border border-line bg-surface px-4 py-3"
+                  className="rounded-2xl border border-line bg-surface px-5 py-4"
                 >
                   <p className="text-xs uppercase tracking-wide text-muted">
                     {statLabel(key)}
                   </p>
-                  <p className="mt-1 text-xl font-semibold tabular-nums">
+                  <p className="mt-1.5 text-xl font-semibold tabular-nums text-ink">
                     {formatStat(seasonStat.stats[key])}
                   </p>
                 </div>
@@ -232,18 +232,20 @@ export default function PlayerDetailPage() {
           </div>
         </section>
       ) : (
-        <section className="mt-10">
-          <h2 className="text-lg font-semibold">Season stats</h2>
+        <section className="mt-12">
+          <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
+            Season stats
+          </h2>
           <p className="mt-4 text-sm text-muted">No season stats synced yet.</p>
         </section>
       )}
 
-      <section className="mt-10">
-        <h2 className="text-lg font-semibold">
+      <section className="mt-12">
+        <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
           Recent games{activeSeason ? ` · ${activeSeason}` : ""}
         </h2>
         {seasonGameLogs.length === 0 ? (
-          <p className="mt-4 text-sm text-muted">
+          <p className="mt-5 text-sm text-muted">
             {activeSeason
               ? `No game logs for ${activeSeason}.`
               : "No game logs yet."}

@@ -36,8 +36,16 @@ def _player(db_session, team: Team, *, name: str, position: str = "QB", active: 
     db_session.add(player)
     db_session.flush()
     if fpts is not None:
-        db_session.add(PlayerSeasonStat(id=uuid.uuid4(), player_id=player.id, season=SEASON,
-                                        games_played=10, stats={"fpts_ppr": fpts}))
+        db_session.add(
+            PlayerSeasonStat(
+                id=uuid.uuid4(),
+                player_id=player.id,
+                season=SEASON,
+                games_played=10,
+                stats={"fpts_ppr": fpts},
+                fpts_ppr=fpts,
+            )
+        )
     return player
 
 
@@ -52,10 +60,19 @@ def _seed_analytics(db_session) -> tuple[Player, Team]:
             season=SEASON,
             games_played=10,
             stats={"fpts_ppr": 200.0, "passing_yards": 2500},
+            fpts_ppr=200.0,
         )
     )
-    db_session.add(PlayerSeasonStat(id=uuid.uuid4(), player_id=player.id, season=SEASON - 2,
-                                    games_played=17, stats={"fpts_ppr": 1.0}))
+    db_session.add(
+        PlayerSeasonStat(
+            id=uuid.uuid4(),
+            player_id=player.id,
+            season=SEASON - 2,
+            games_played=17,
+            stats={"fpts_ppr": 1.0},
+            fpts_ppr=1.0,
+        )
+    )
     for week, pts in enumerate([18.0, 22.0, 15.0, 25.0, 20.0, 17.0], start=1):
         db_session.add(
             PlayerGameLog(

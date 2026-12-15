@@ -1,14 +1,22 @@
 from uuid import UUID
 
 from fastapi import HTTPException, status
-from sqlalchemy import Float, and_, func, select
+from sqlalchemy import and_, func, select
 from sqlalchemy.orm import Session, joinedload
 
+from app.core.ttl_cache import TtlCache
 from app.models.player import Player
 from app.models.player_game_log import PlayerGameLog
 from app.models.player_season_stat import PlayerSeasonStat
 from app.schemas.player import PlayerDetail, PlayerListResponse, PlayerSummary
 from app.services.season import current_season
+
+_LIST_CACHE_TTL = 60.0
+_list_cache: TtlCache[PlayerListResponse] = TtlCache(_LIST_CACHE_TTL)
+
+
+def clear_list_cache() -> None:
+    _list_cache.clear()
 
 
 def _to_summary(player: Player) -> PlayerSummary:
@@ -33,6 +41,19 @@ def list_players(
     page: int,
     page_size: int,
 ) -> PlayerListResponse:
+    season = current_season(db)
+    cache_key = (
+        (q or "").strip().lower(),
+        position,
+        include_inactive,
+        page,
+        page_size,
+        season,
+    )
+    cached = _list_cache.get(cache_key)
+    if cached is not None:
+        return cached
+
     filters = []
     if not include_inactive:
         filters.append(Player.is_active.is_(True))
@@ -49,22 +70,23 @@ def list_players(
     else:
         season_stat = and_(
             PlayerSeasonStat.player_id == Player.id,
-            PlayerSeasonStat.season == current_season(db),
+            PlayerSeasonStat.season == season,
         )
-        fpts_ppr = PlayerSeasonStat.stats["fpts_ppr"].astext.cast(Float)
         stmt = stmt.outerjoin(PlayerSeasonStat, season_stat).order_by(
-            fpts_ppr.desc().nulls_last(), Player.name
+            PlayerSeasonStat.fpts_ppr.desc().nulls_last(), Player.name
         )
 
     offset = (page - 1) * page_size
     players = db.scalars(stmt.offset(offset).limit(page_size)).all()
 
-    return PlayerListResponse(
+    result = PlayerListResponse(
         items=[_to_summary(p) for p in players],
         total=total,
         page=page,
         page_size=page_size,
     )
+    _list_cache.set(cache_key, result)
+    return result
 
 
 def get_player_detail(

@@ -1,0 +1,51 @@
+name: Nightly NFL sync
+
+on:
+  schedule:
+    # 11:00 UTC = 6 AM ET in winter (7 AM during daylight time), after nflverse's overnight update.
+    # Daily runs also pick up the NFL's Monday–Wednesday stat corrections.
+    - cron: "0 11 * * *"
+  workflow_dispatch:
+
+concurrency:
+  group: nightly-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    name: Sync stats and league rosters
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: apps/api
+
+    env:
+      DATABASE_URL: ${{ secrets.PROD_DATABASE_URL }}
+      CONNECTION_ENCRYPTION_KEY: ${{ secrets.CONNECTION_ENCRYPTION_KEY }}
+      SYNC_CACHE_DIR: ${{ github.workspace }}/.sync-cache
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check secrets
+        run: |
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Add the PROD_DATABASE_URL repository secret (Neon connection string)."
+            exit 1
+          fi
+          if [ -z "$CONNECTION_ENCRYPTION_KEY" ]; then
+            echo "::warning::CONNECTION_ENCRYPTION_KEY is not set; ESPN leagues will be skipped."
+          fi
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: apps/api/requirements.txt
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Sync
+        run: python -m scripts.sync_stats --connections

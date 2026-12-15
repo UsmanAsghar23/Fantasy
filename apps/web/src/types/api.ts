@@ -255,32 +255,6 @@ export interface MyTeam {
   start_sit_disclaimer: string;
 }
 
-export interface TrendingPlayer {
-  player_id: string;
-  name: string;
-  position: string | null;
-  team: string | null;
-  headshot_url: string | null;
-  injury_status: string | null;
-  bye_week: number | null;
-  count: number;
-  season_avg: number | null;
-  last3_avg: number | null;
-  next_opponent: string | null;
-  next_opponent_rank_vs_pos: number | null;
-  rostered_in_league: boolean;
-}
-
-export interface TrendingResponse {
-  type: "add" | "drop";
-  lookback_hours: number;
-  season: number;
-  scoring: string;
-  attribution: string;
-  has_active_league: boolean;
-  items: TrendingPlayer[];
-}
-
 export interface DefenseVsPositionRow {
   team: string;
   position: string;

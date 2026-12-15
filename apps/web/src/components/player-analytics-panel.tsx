@@ -151,7 +151,7 @@ export function PlayerAnalyticsPanel({
       </div>
 
       {seasonTrend && seasonTrend.players[0] && (
-        <div className="mt-6 rounded-xl border border-line bg-surface p-4">
+        <div className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6">
           <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
             <p className="text-sm font-medium text-muted">
               {seasonTrend.season} · {weekWindowLabel(chartLastN)}

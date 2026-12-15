@@ -101,14 +101,35 @@ def upsert_game_logs(db: Session, rows: Sequence[dict[str, Any]]) -> int:
     )
 
 
+def _fpts_ppr_from_stats(stats: Any) -> float | None:
+    if not isinstance(stats, dict):
+        return None
+    value = stats.get("fpts_ppr")
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def upsert_season_stats(db: Session, rows: Sequence[dict[str, Any]]) -> int:
-    rows = [{"id": uuid.uuid4(), **row} for row in rows]
+    prepared: list[dict[str, Any]] = []
+    for row in rows:
+        stats = row.get("stats") or {}
+        prepared.append(
+            {
+                "id": uuid.uuid4(),
+                **row,
+                "fpts_ppr": row.get("fpts_ppr", _fpts_ppr_from_stats(stats)),
+            }
+        )
     return _upsert(
         db,
         PlayerSeasonStat,
-        rows,
+        prepared,
         conflict=("player_id", "season"),
-        update=("games_played", "stats"),
+        update=("games_played", "stats", "fpts_ppr"),
     )
 
 

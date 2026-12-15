@@ -50,17 +50,17 @@ export function GameLogsTable({
   }
 
   return (
-    <div className="mt-4 overflow-x-auto rounded-xl border border-line bg-surface shadow-[inset_0_1px_0_rgba(255,255,255,0.6)]">
+    <div className="mt-5 min-w-0 overflow-x-auto rounded-2xl border border-line bg-surface">
       <table className="w-full text-left text-sm">
         <thead className="border-b border-line bg-paper/80 text-[0.68rem] font-semibold uppercase tracking-[0.08em] text-muted">
           <tr>
-            <th className="sticky left-0 z-10 bg-paper/95 px-3 py-2.5 sm:px-4">Wk</th>
-            <th className="px-3 py-2.5 sm:px-4">Opp</th>
+            <th className="sticky left-0 z-10 bg-paper/95 px-4 py-3 sm:px-5">Wk</th>
+            <th className="px-4 py-3 sm:px-5">Opp</th>
             {statKeys.map((key) => (
               <th
                 key={key}
                 className={cn(
-                  "px-3 py-2.5 whitespace-nowrap text-right sm:px-4",
+                  "px-4 py-3 whitespace-nowrap text-right sm:px-5",
                   isPrimaryPts(key) && "text-ink",
                 )}
               >
@@ -84,12 +84,12 @@ export function GameLogsTable({
                 )}
                 style={{ animationDelay: `${Math.min(i, 12) * 28}ms` }}
               >
-                <td className="sticky left-0 z-10 bg-inherit px-3 py-2.5 sm:px-4">
+                <td className="sticky left-0 z-10 bg-inherit px-4 py-3 sm:px-5">
                   <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-paper font-display text-xs font-semibold tabular-nums text-ink ring-1 ring-line">
                     {log.week}
                   </span>
                 </td>
-                <td className="px-3 py-2.5 whitespace-nowrap font-medium text-ink sm:px-4">
+                <td className="px-4 py-3 whitespace-nowrap font-medium text-ink sm:px-5">
                   {log.opponent_abbreviation
                     ? `${log.home_away === "A" ? "@" : "vs"} ${log.opponent_abbreviation}`
                     : "—"}
@@ -100,7 +100,7 @@ export function GameLogsTable({
 
                   if (isPrimaryPts(key)) {
                     return (
-                      <td key={key} className="px-3 py-2.5 text-right sm:px-4">
+                      <td key={key} className="px-4 py-3 text-right sm:px-5">
                         <span className={cn("stat-heat", heat)}>{formatted}</span>
                       </td>
                     );
@@ -109,7 +109,7 @@ export function GameLogsTable({
                   if (isTdKey(key)) {
                     const scored = (value ?? 0) > 0;
                     return (
-                      <td key={key} className="px-3 py-2.5 text-right sm:px-4">
+                      <td key={key} className="px-4 py-3 text-right sm:px-5">
                         <span
                           className={cn(
                             "tabular-nums",
@@ -129,7 +129,7 @@ export function GameLogsTable({
                   const isQuiet = value == null || value === 0;
 
                   return (
-                    <td key={key} className="px-3 py-2.5 text-right sm:px-4">
+                    <td key={key} className="px-4 py-3 text-right sm:px-5">
                       <span
                         className={cn(
                           "tabular-nums transition-colors",

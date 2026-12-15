@@ -16,7 +16,6 @@ import type {
   SyncResult,
   TargetsResponse,
   TokenResponse,
-  TrendingResponse,
   User,
 } from "@/types/api";
 
@@ -71,6 +70,9 @@ async function request<T>(
   return res.json() as Promise<T>;
 }
 
+const PLAYERS_CACHE_TTL_MS = 45_000;
+const playersCache = new Map<string, { expiresAt: number; value: Promise<PlayerListResponse> }>();
+
 export function searchPlayers(params: {
   q?: string;
   position?: Position;
@@ -83,7 +85,18 @@ export function searchPlayers(params: {
   if (params.page) search.set("page", String(params.page));
   if (params.page_size) search.set("page_size", String(params.page_size));
   const qs = search.toString();
-  return request<PlayerListResponse>(`/players${qs ? `?${qs}` : ""}`);
+  const cacheKey = qs || "default";
+  const now = Date.now();
+  const cached = playersCache.get(cacheKey);
+  if (cached && cached.expiresAt > now) {
+    return cached.value;
+  }
+  const value = request<PlayerListResponse>(`/players${qs ? `?${qs}` : ""}`).catch((err) => {
+    playersCache.delete(cacheKey);
+    throw err;
+  });
+  playersCache.set(cacheKey, { expiresAt: now + PLAYERS_CACHE_TTL_MS, value });
+  return value;
 }
 
 export function getPlayer(id: string, gameLogLimit = 10) {
@@ -230,19 +243,6 @@ export function getDefenseVsPosition(position: string, scoring: ScoringPreset = 
   return request<DefenseVsPositionResponse>(
     `/matchups/defense-vs-position?${params}`,
   );
-}
-
-export function getTrending(opts: {
-  type?: "add" | "drop";
-  availableOnly?: boolean;
-  position?: string;
-} = {}) {
-  const params = new URLSearchParams();
-  params.set("type", opts.type ?? "add");
-  if (opts.availableOnly) params.set("available_only", "true");
-  return request<TrendingResponse>(`/waivers/trending?${params}`, {
-    auth: true,
-  });
 }
 
 export interface AiChatMessage {

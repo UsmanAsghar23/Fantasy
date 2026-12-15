@@ -31,10 +31,22 @@ import {
   type StartSitSuggestion,
   type TeamPlayer,
 } from "@/types/api";
+import { useRowLink } from "@/lib/use-row-link";
+import {
+  ArrowUpRight,
+  Check,
+  Plus,
+  RefreshCw,
+  Search,
+  Trash2,
+  Users,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
-import { PageHeader, PageShell } from "@/components/page-shell";
+import { PageHero, type HeroStat } from "@/components/page-hero";
+import { PageShell } from "@/components/page-shell";
 import { StickyCompareBar } from "@/components/sticky-compare-bar";
 import { TableSkeleton } from "@/components/skeleton";
 
@@ -71,50 +83,90 @@ function scoreTooltip(player: TeamPlayer): string | undefined {
   ].join(" · ");
 }
 
+function ScoreMeter({ score, max, delayMs }: { score: number | null; max: number; delayMs: number }) {
+  if (score == null) return <span className="text-muted">—</span>;
+  return (
+    <span className="inline-flex items-center justify-end gap-2.5">
+      <span className="hidden h-1.5 w-14 overflow-hidden rounded-full bg-line/70 sm:block">
+        <span className="block h-full" style={{ width: `${Math.max(0, (score / max) * 100)}%` }}>
+          <span
+            className="bar-grow block h-full rounded-full bg-ink/70"
+            style={{ animationDelay: `${delayMs}ms` }}
+          />
+        </span>
+      </span>
+      <span className="w-9 font-semibold tabular-nums text-ink">{score}</span>
+    </span>
+  );
+}
+
+function SectionTitle({ title, count }: { title: string; count?: number }) {
+  return (
+    <h2 className="flex items-center gap-3 font-display text-lg font-semibold uppercase tracking-wide text-ink">
+      {title}
+      {count != null && (
+        <span className="rounded-full bg-ink px-2 py-0.5 font-sans text-xs font-semibold tabular-nums text-white">
+          {count}
+        </span>
+      )}
+    </h2>
+  );
+}
+
 function RosterSection({
   title,
   players,
   selected,
   onToggle,
+  maxScore,
 }: {
   title: string;
   players: TeamPlayer[];
   selected: string[];
   onToggle: (id: string) => void;
+  maxScore: number;
 }) {
+  const rowLink = useRowLink();
   if (players.length === 0) return null;
   return (
-    <section className="mt-8">
-      <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="mt-3 overflow-x-auto rounded-xl border border-line">
+    <section className="mt-10">
+      <SectionTitle title={title} count={players.length} />
+      <div className="mt-4 min-w-0 overflow-x-auto rounded-2xl border border-line bg-surface">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-line bg-paper text-xs uppercase tracking-wide text-muted">
             <tr>
-              <th className="w-10 py-3 pl-4">
+              <th className="w-10 py-3.5 pl-5">
                 <span className="sr-only">Select to compare</span>
               </th>
-              <th className="px-4 py-3">Player</th>
-              <th className="px-4 py-3">Slot</th>
-              <th className="px-4 py-3 text-right whitespace-nowrap">Season avg</th>
-              <th className="px-4 py-3 text-right whitespace-nowrap">Last 3</th>
+              <th className="px-5 py-3.5">Player</th>
+              <th className="px-5 py-3.5">Slot</th>
+              <th className="px-5 py-3.5 text-right whitespace-nowrap">Season avg</th>
+              <th className="px-5 py-3.5 text-right whitespace-nowrap">Last 3</th>
               <th
-                className="px-4 py-3 text-right whitespace-nowrap"
+                className="px-5 py-3.5 text-right whitespace-nowrap"
                 title="0.5×last3 + 0.3×season + 0.2×matchup-adjusted"
               >
                 Guide
               </th>
-              <th className="px-4 py-3 text-right">Bye</th>
-              <th className="px-4 py-3">Next</th>
+              <th className="px-5 py-3.5 text-right">Bye</th>
+              <th className="px-5 py-3.5">Next</th>
+              <th className="w-10 py-3.5 pr-5">
+                <span className="sr-only">Open</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {players.map((p, i) => (
               <tr
                 key={p.player_id}
-                className="row-enter border-t border-line hover:bg-paper"
+                onClick={rowLink(`/players/${p.player_id}`)}
+                className={cn(
+                  "row-enter data-row is-link border-t border-line",
+                  selected.includes(p.player_id) && "is-selected",
+                )}
                 style={{ animationDelay: `${Math.min(i, 10) * 30}ms` }}
               >
-                <td className="py-2 pl-4">
+                <td className="py-3 pl-5">
                   <input
                     type="checkbox"
                     checked={selected.includes(p.player_id)}
@@ -122,39 +174,50 @@ function RosterSection({
                       !selected.includes(p.player_id) && selected.length >= MAX_COMPARE
                     }
                     onChange={() => onToggle(p.player_id)}
-                    className="h-4 w-4 accent-red-600 disabled:opacity-30"
+                    className="h-4 w-4 cursor-pointer accent-red-600 disabled:cursor-not-allowed disabled:opacity-30"
                     aria-label={`Select ${p.name} to compare`}
                   />
                 </td>
-                <td className="px-4 py-2">
-                  <div className="flex items-center gap-3">
-                    <PlayerHeadshot name={p.name} src={p.headshot_url} />
+                <td className="px-5 py-3">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <PlayerHeadshot
+                      name={p.name}
+                      src={p.headshot_url}
+                      size={36}
+                      className="row-headshot"
+                    />
                     <div className="min-w-0">
-                      <Link
-                        href={`/players/${p.player_id}`}
-                        className="block truncate font-medium text-accent hover:underline"
-                      >
-                        {p.name}
-                      </Link>
-                      <span className="text-xs text-muted">
+                      <div className="flex min-w-0 items-center gap-2">
+                        <Link
+                          href={`/players/${p.player_id}`}
+                          className="truncate font-medium text-ink transition-colors hover:text-accent focus-visible:outline-none focus-visible:underline"
+                        >
+                          {p.name}
+                        </Link>
+                        <InjuryBadge status={p.injury_status} />
+                      </div>
+                      <span className="mt-0.5 block truncate text-xs text-muted">
                         {p.position ?? "—"} · {p.team ?? "FA"}
                       </span>
-                      <InjuryBadge status={p.injury_status} />
                     </div>
                   </div>
                 </td>
-                <td className="px-4 py-2 text-muted">{p.lineup_slot ?? p.slot}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{p.season_avg ?? "—"}</td>
-                <td className="px-4 py-2 text-right tabular-nums">{p.last3_avg ?? "—"}</td>
-                <td
-                  className="px-4 py-2 text-right tabular-nums text-ink/80"
-                  title={scoreTooltip(p)}
-                >
-                  {p.start_sit_score ?? "—"}
+                <td className="px-5 py-3 text-muted">{p.lineup_slot ?? p.slot}</td>
+                <td className="px-5 py-3 text-right tabular-nums">{p.season_avg ?? "—"}</td>
+                <td className="px-5 py-3 text-right tabular-nums">{p.last3_avg ?? "—"}</td>
+                <td className="px-5 py-3 text-right" title={scoreTooltip(p)}>
+                  <ScoreMeter
+                    score={p.start_sit_score ?? null}
+                    max={maxScore}
+                    delayMs={Math.min(i, 10) * 30 + 120}
+                  />
                 </td>
-                <td className="px-4 py-2 text-right tabular-nums">{p.bye_week ?? "—"}</td>
-                <td className="px-4 py-2 text-ink/80">
+                <td className="px-5 py-3 text-right tabular-nums">{p.bye_week ?? "—"}</td>
+                <td className="px-5 py-3 text-ink/80">
                   <MatchupCell player={p} />
+                </td>
+                <td className="py-3 pr-5 text-right">
+                  <ArrowUpRight aria-hidden className="row-arrow ml-auto h-4 w-4 text-accent" />
                 </td>
               </tr>
             ))}
@@ -210,8 +273,10 @@ function SleeperConnectForm({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="font-semibold">Connect Sleeper</h2>
+    <div className="rounded-2xl border border-line bg-surface p-6">
+      <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
+        Connect Sleeper
+      </h2>
       <p className="mt-1 text-sm text-muted">
         Enter your public Sleeper username, then pick a league for this season.
       </p>
@@ -364,8 +429,10 @@ function EspnConnectForm({
   }
 
   return (
-    <div className="rounded-xl border border-line bg-surface p-5">
-      <h2 className="font-semibold">Connect ESPN</h2>
+    <div className="rounded-2xl border border-line bg-surface p-6">
+      <h2 className="font-display text-lg font-semibold uppercase tracking-wide text-ink">
+        Connect ESPN
+      </h2>
       <p className="mt-1 text-sm text-muted">
         Enter your league id, then pick your team. Cookies are optional for public leagues.
       </p>
@@ -441,26 +508,65 @@ function StartSitSection({
 }) {
   if (suggestions.length === 0) return null;
   return (
-    <section className="mt-10">
-      <h2 className="text-lg font-semibold">Start / sit guide</h2>
-      <p className="mt-1 text-sm text-muted">{disclaimer}</p>
-      <ul className="mt-4 space-y-3">
-        {suggestions.map((s) => (
-          <li
-            key={`${s.bench_player_id}-${s.starter_player_id}-${s.lineup_slot}`}
-            className="lift rounded-xl border border-accent/30 bg-surface px-4 py-3"
-            title={[
-              `${s.bench_name}: last3 ${s.bench_last3}, season ${s.bench_season}, matchup-adj ${s.bench_matchup_adj} → ${s.bench_score}`,
-              `${s.starter_name}: last3 ${s.starter_last3}, season ${s.starter_season}, matchup-adj ${s.starter_matchup_adj} → ${s.starter_score}`,
-            ].join("\n")}
-          >
-            <p className="font-medium text-accent">{s.message}</p>
-            <p className="mt-1 text-xs text-muted">
-              Guide {s.bench_score} vs {s.starter_score} (+{s.margin_pct}%) · hover for
-              components
-            </p>
-          </li>
-        ))}
+    <section className="mt-12">
+      <SectionTitle title="Start / sit guide" count={suggestions.length} />
+      <p className="mt-2 text-sm text-muted">{disclaimer}</p>
+      <ul className="mt-5 grid gap-4 md:grid-cols-2">
+        {suggestions.map((s, i) => {
+          const max = Math.max(s.bench_score, s.starter_score, 0.1);
+          const rows = [
+            { label: "Start", name: s.bench_name, score: s.bench_score, strong: true },
+            { label: "Sit", name: s.starter_name, score: s.starter_score, strong: false },
+          ];
+          return (
+            <li
+              key={`${s.bench_player_id}-${s.starter_player_id}-${s.lineup_slot}`}
+              className="lift row-enter rounded-2xl border border-accent/30 bg-surface p-5"
+              style={{ animationDelay: `${i * 60}ms` }}
+              title={[
+                `${s.bench_name}: last3 ${s.bench_last3}, season ${s.bench_season}, matchup-adj ${s.bench_matchup_adj} → ${s.bench_score}`,
+                `${s.starter_name}: last3 ${s.starter_last3}, season ${s.starter_season}, matchup-adj ${s.starter_matchup_adj} → ${s.starter_score}`,
+              ].join("\n")}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <p className="font-medium text-ink">{s.message}</p>
+                <span className="shrink-0 rounded-full bg-accent/10 px-2.5 py-1 text-xs font-semibold tabular-nums text-accent">
+                  +{s.margin_pct}%
+                </span>
+              </div>
+              <div className="mt-4 space-y-3">
+                {rows.map((r) => (
+                  <div key={r.label} className="grid grid-cols-[3rem_1fr_2.5rem] items-center gap-3 text-sm">
+                    <span
+                      className={cn(
+                        "text-xs font-semibold uppercase tracking-[0.12em]",
+                        r.strong ? "text-accent" : "text-muted",
+                      )}
+                    >
+                      {r.label}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs text-muted">{r.name}</p>
+                      <span className="mt-1 block h-2 overflow-hidden rounded-full bg-line/70">
+                        <span className="block h-full" style={{ width: `${(r.score / max) * 100}%` }}>
+                          <span
+                            className={cn(
+                              "bar-grow block h-full rounded-full",
+                              r.strong ? "bg-accent" : "bg-ink/35",
+                            )}
+                            style={{ animationDelay: `${i * 60 + 150}ms` }}
+                          />
+                        </span>
+                      </span>
+                    </div>
+                    <span className="text-right font-semibold tabular-nums text-ink">{r.score}</span>
+                  </div>
+                ))}
+              </div>
+              <p className="mt-4 text-xs text-muted">Guide score · hover for components</p>
+            </li>
+          );
+        })}
       </ul>
     </section>
   );
@@ -520,24 +626,30 @@ function TargetsSection() {
   }
 
   return (
-    <section id="targets" className="mt-12 scroll-mt-20">
-      <h2 className="text-lg font-semibold">Targets</h2>
-      <p className="mt-1 text-sm text-muted">
-        Players you&apos;re watching outside your roster (waivers, trade targets).
+    <section id="targets" className="mt-14 scroll-mt-20">
+      <SectionTitle title="Targets" count={items.length} />
+      <p className="mt-2 text-sm text-muted">
+        Players you&apos;re watching outside your roster (free agents, trade targets).
       </p>
       <div className="relative mt-4 max-w-sm">
+        <Search
+          aria-hidden
+          className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted"
+        />
         <Input
           placeholder="Add a player…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          className="rounded-full pl-10"
+          aria-label="Search players to add as targets"
         />
         {results.length > 0 && (
-          <ul className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-line bg-surface shadow-xl">
+          <ul className="row-enter absolute z-20 mt-2 w-full overflow-hidden rounded-2xl border border-line bg-surface py-1 shadow-[0_16px_40px_rgba(17,17,17,0.12)]">
             {results.map((p) => (
               <li key={p.id}>
                 <button
                   type="button"
-                  className="flex w-full items-center gap-3 px-3 py-2 text-left text-sm hover:bg-line"
+                  className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-sm transition-colors hover:bg-paper"
                   onClick={() => add(p)}
                 >
                   <PlayerHeadshot name={p.name} src={p.headshot_url} size={24} />
@@ -555,20 +667,39 @@ function TargetsSection() {
       {items.length === 0 ? (
         <p className="mt-6 text-sm text-muted">No targets yet.</p>
       ) : (
-        <ul className="mt-6 divide-y divide-line rounded-xl border border-line">
+        <ul className="mt-6 divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface">
           {items.map((p) => (
-            <li key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
-              <div className="flex items-center gap-3">
-                <PlayerHeadshot name={p.name} src={p.headshot_url} />
-                <Link href={`/players/${p.id}`} className="font-medium text-accent hover:underline">
-                  {p.name}
-                </Link>
-                <span className="text-sm text-muted">
-                  {p.position ?? "—"} · {p.team_abbreviation ?? "—"}
-                </span>
-                <InjuryBadge status={p.injury_status} />
+            <li
+              key={p.id}
+              className="group flex flex-wrap items-center justify-between gap-3 px-5 py-4 transition-colors hover:bg-paper/80"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <PlayerHeadshot
+                  name={p.name}
+                  src={p.headshot_url}
+                  size={36}
+                  className="transition-transform duration-200 group-hover:scale-110 motion-reduce:group-hover:scale-100"
+                />
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
+                  <Link
+                    href={`/players/${p.id}`}
+                    className="truncate font-medium text-ink transition-colors hover:text-accent"
+                  >
+                    {p.name}
+                  </Link>
+                  <span className="text-sm text-muted">
+                    {p.position ?? "—"} · {p.team_abbreviation ?? "—"}
+                  </span>
+                  <InjuryBadge status={p.injury_status} />
+                </div>
               </div>
-              <Button variant="destructive" size="sm" onClick={() => remove(p.id)}>
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => remove(p.id)}
+                className="gap-1.5 hover:bg-red-50 hover:text-red-700"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
                 Remove
               </Button>
             </li>
@@ -612,7 +743,10 @@ export default function MyTeamPage() {
 
   if (authLoading) {
     return (
-      <PageShell className="py-16 text-center text-muted">
+      <PageShell
+        hero={<PageHero eyebrow="My Team" title="Your roster." />}
+        className="py-16 text-center text-muted"
+      >
         Loading…
       </PageShell>
     );
@@ -620,14 +754,43 @@ export default function MyTeamPage() {
 
   if (!user) {
     return (
-      <PageShell narrow className="py-16 text-center">
-        <h1 className="text-2xl font-bold">My Team</h1>
-        <p className="mt-3 text-muted">
-          Sign in to connect your Sleeper or ESPN league and see your roster here.
-        </p>
-        <Link href="/login?next=/my-team" className="mt-8 inline-block">
-          <Button>Sign in</Button>
-        </Link>
+      <PageShell
+        narrow
+        hero={
+          <PageHero
+            eyebrow="My Team"
+            title="Bring your league."
+            description="Sign in to connect your Sleeper or ESPN league and see your roster, matchups, and start/sit cues."
+            actions={
+              <Link href="/login?next=/my-team">
+                <Button className="min-w-[140px]">Sign in</Button>
+              </Link>
+            }
+          />
+        }
+        className="py-16"
+      >
+        <ul className="grid gap-4 sm:grid-cols-3">
+          {[
+            { title: "Sync", body: "Pull your roster from Sleeper or ESPN in seconds." },
+            { title: "Compare", body: "Guide scores rank every starter and bench player." },
+            { title: "Decide", body: "Get flagged swaps before lineups lock." },
+          ].map((step, i) => (
+            <li
+              key={step.title}
+              className="lift row-enter rounded-2xl border border-line bg-surface p-5"
+              style={{ animationDelay: `${i * 80}ms` }}
+            >
+              <p className="font-display text-sm font-semibold tabular-nums text-accent">
+                0{i + 1}
+              </p>
+              <p className="mt-2 font-display text-lg uppercase tracking-wide text-ink">
+                {step.title}
+              </p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{step.body}</p>
+            </li>
+          ))}
+        </ul>
       </PageShell>
     );
   }
@@ -658,51 +821,88 @@ export default function MyTeamPage() {
   }
 
   const active = team?.connection;
+  const starters = team?.starters ?? [];
+  const rosterAll = [
+    ...starters,
+    ...(team?.bench ?? []),
+    ...(team?.ir ?? []),
+    ...(team?.taxi ?? []),
+  ];
+  const maxScore = Math.max(0.1, ...rosterAll.map((p) => p.start_sit_score ?? 0));
+  const scoredStarters = starters.filter((p) => p.start_sit_score != null);
+  const avgGuide = scoredStarters.length
+    ? scoredStarters.reduce((sum, p) => sum + (p.start_sit_score ?? 0), 0) /
+      scoredStarters.length
+    : null;
+  const stats: HeroStat[] | undefined = active
+    ? [
+        { label: "Starters", value: starters.length },
+        { label: "Bench", value: team?.bench.length ?? 0 },
+        {
+          label: "Swaps flagged",
+          value: team?.start_sit.length ?? 0,
+          hint: team?.start_sit.length ? "See start / sit guide" : "Lineup looks set",
+        },
+        { label: "Avg starter guide", value: avgGuide, decimals: 1 },
+      ]
+    : undefined;
+
+  const heroActions = (
+    <>
+      {active && (
+        <Button
+          size="sm"
+          variant="inverse"
+          className="gap-1.5"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              const res = await syncConnection(active.id);
+              setMessage(
+                `Synced ${res.rostered} players` +
+                  (res.unmatched_player_ids.length
+                    ? ` (${res.unmatched_player_ids.length} unmatched)`
+                    : ""),
+              );
+            })
+          }
+        >
+          <RefreshCw className={cn("h-3.5 w-3.5", busy && "animate-spin")} />
+          Sync now
+        </Button>
+      )}
+      <Button
+        size="sm"
+        variant="inverse"
+        className="gap-1.5"
+        onClick={() => setShowConnect((v) => !v)}
+      >
+        {showConnect ? <X className="h-3.5 w-3.5" /> : <Plus className="h-3.5 w-3.5" />}
+        {showConnect ? "Hide connect" : "Add league"}
+      </Button>
+    </>
+  );
 
   return (
-    <PageShell>
-      <PageHeader
-        title="My Team"
-        description={
-          active
-            ? `${active.team_name ?? active.league_name} · ${active.scoring_preset.toUpperCase()} · ${active.platform}`
-            : "Connect a fantasy league to see your roster."
-        }
-        actions={
-          <>
-            {active && (
-              <Button
-                size="sm"
-                variant="outline"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    const res = await syncConnection(active.id);
-                    setMessage(
-                      `Synced ${res.rostered} players` +
-                        (res.unmatched_player_ids.length
-                          ? ` (${res.unmatched_player_ids.length} unmatched)`
-                          : ""),
-                    );
-                  })
-                }
-              >
-                Sync now
-              </Button>
-            )}
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={() => setShowConnect((v) => !v)}
-            >
-              {showConnect ? "Hide connect" : "Add league"}
-            </Button>
-          </>
-        }
-      />
-
-      {message && <p className="mt-4 text-sm text-accent">{message}</p>}
-      {error && <p className="mt-4 text-sm text-red-700">{error}</p>}
+    <PageShell
+      hero={
+        <PageHero
+          eyebrow="My Team"
+          title={active ? (active.team_name ?? active.league_name ?? "My Team") : "Your roster."}
+          description={
+            active
+              ? `${active.league_name} · ${active.scoring_preset.toUpperCase()} · ${active.platform}`
+              : "Connect a fantasy league to see your roster."
+          }
+          stats={stats}
+          actions={heroActions}
+        />
+      }
+    >
+      <div aria-live="polite">
+        {message && <p className="text-sm text-success">{message}</p>}
+        {error && <p className="text-sm text-red-700">{error}</p>}
+      </div>
       {active?.needs_reauth && (
         <div className="attention-pulse mt-4 rounded-lg border border-amber-600/40 bg-amber-50 px-4 py-3 text-sm text-amber-950">
           ESPN cookies expired or were rejected. Reconnect this league with fresh{" "}
@@ -739,13 +939,16 @@ export default function MyTeamPage() {
               disabled={busy || c.is_active_league}
               onClick={() => run(() => activateConnection(c.id).then(() => undefined))}
               className={cn(
-                "rounded-lg border px-3 py-2 text-left text-sm transition-colors",
+                "rounded-2xl border px-4 py-3 text-left text-sm transition-[background-color,border-color,transform] duration-200",
                 c.is_active_league
                   ? "border-accent/50 bg-accent/5 text-ink"
-                  : "border-line text-ink/80 hover:bg-paper",
+                  : "cursor-pointer border-line bg-surface text-ink/80 hover:-translate-y-0.5 hover:border-ink/30 motion-reduce:hover:translate-y-0",
               )}
             >
-              <span className="block font-medium">{c.league_name ?? c.league_id}</span>
+              <span className="flex items-center gap-1.5 font-medium">
+                {c.is_active_league && <Check className="h-3.5 w-3.5 text-accent" />}
+                {c.league_name ?? c.league_id}
+              </span>
               <span className="text-xs text-muted">
                 {c.team_name ?? "Team"} · {c.scoring_preset.toUpperCase()}
                 {c.needs_reauth ? " · needs re-auth" : ""}
@@ -761,36 +964,36 @@ export default function MyTeamPage() {
         </div>
       ) : !active ? (
         !showConnect && (
-          <p className="mt-12 text-center text-sm text-muted">
-            No league connected yet. Use Add league to get started.
-          </p>
+          <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-line px-6 py-16 text-center">
+            <span className="flex h-12 w-12 items-center justify-center rounded-full bg-line/60 text-muted">
+              <Users className="h-5 w-5" />
+            </span>
+            <p className="mt-4 font-medium text-ink">No league connected yet.</p>
+            <Button size="sm" className="mt-5 gap-1.5" onClick={() => setShowConnect(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Add league
+            </Button>
+          </div>
         )
       ) : (
         <>
-          <RosterSection
-            title="Starters"
-            players={team?.starters ?? []}
-            selected={selected}
-            onToggle={toggleSelected}
-          />
-          <RosterSection
-            title="Bench"
-            players={team?.bench ?? []}
-            selected={selected}
-            onToggle={toggleSelected}
-          />
-          <RosterSection
-            title="IR"
-            players={team?.ir ?? []}
-            selected={selected}
-            onToggle={toggleSelected}
-          />
-          <RosterSection
-            title="Taxi"
-            players={team?.taxi ?? []}
-            selected={selected}
-            onToggle={toggleSelected}
-          />
+          {(
+            [
+              ["Starters", team?.starters],
+              ["Bench", team?.bench],
+              ["IR", team?.ir],
+              ["Taxi", team?.taxi],
+            ] as const
+          ).map(([title, players]) => (
+            <RosterSection
+              key={title}
+              title={title}
+              players={players ?? []}
+              selected={selected}
+              onToggle={toggleSelected}
+              maxScore={maxScore}
+            />
+          ))}
           <StartSitSection
             suggestions={team?.start_sit ?? []}
             disclaimer={

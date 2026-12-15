@@ -49,10 +49,17 @@ def db_session(engine) -> Generator[Session, None, None]:
 
 @pytest.fixture
 def client(db_session: Session) -> Generator[TestClient, None, None]:
+    from app.services import season
+    from app.services.player_service import clear_list_cache
+
     def override_get_db() -> Generator[Session, None, None]:
         yield db_session
 
+    season.clear_cache()
+    clear_list_cache()
     app.dependency_overrides[get_db] = override_get_db
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    season.clear_cache()
+    clear_list_cache()

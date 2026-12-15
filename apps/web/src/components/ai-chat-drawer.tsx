@@ -143,16 +143,16 @@ export function AiChatDrawer() {
       <button
         type="button"
         onClick={() => setOpen(true)}
-        className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-2 rounded-full bg-ink px-4 py-3 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-[1.03] hover:bg-accent active:scale-[0.98]"
+        className="fixed bottom-6 right-5 z-40 inline-flex min-h-11 cursor-pointer items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-white shadow-lg transition-[transform,background-color] duration-150 hover:scale-[1.03] hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-paper active:scale-[0.98]"
         aria-label="Open Start/Sit AI Assistant"
       >
-        <Sparkles className="h-4 w-4 text-accent-light" />
+        <Sparkles className="h-4 w-4" />
         <span>Start/Sit AI</span>
       </button>
 
       {open && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-ink/35 backdrop-blur-[1px]"
+          className="fixed inset-0 z-50 flex justify-end bg-ink/30 backdrop-blur-[1px]"
           onClick={() => setOpen(false)}
         >
           <aside
@@ -161,25 +161,25 @@ export function AiChatDrawer() {
             className="flex h-full w-full max-w-md flex-col border-l border-line bg-paper shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between border-b border-line bg-surface px-4 py-3">
-              <div className="flex items-center gap-2">
-                <MessageSquare className="h-4 w-4 text-accent" />
-                <div>
+            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface px-5 py-4">
+              <div className="flex min-w-0 items-center gap-3">
+                <MessageSquare className="h-4 w-4 shrink-0 text-accent" />
+                <div className="min-w-0">
                   <h2 className="font-display text-base font-semibold uppercase tracking-wide text-ink">
                     Start / Sit Advisor
                   </h2>
-                  <p className="text-xs text-muted">
+                  <p className="mt-0.5 text-xs leading-relaxed text-muted">
                     Grounded in your roster, matchups &amp; recent form
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-1">
                 {user && (
                   <button
                     type="button"
                     onClick={() => setShowKeyForm((v) => !v)}
                     className={cn(
-                      "rounded-lg p-1.5 text-muted hover:bg-paper hover:text-ink",
+                      "cursor-pointer rounded-lg p-2.5 text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40",
                       showKeyForm && "bg-paper text-ink",
                     )}
                     aria-label="Gemini API key settings"
@@ -196,7 +196,7 @@ export function AiChatDrawer() {
                       setMessages([]);
                       setError(null);
                     }}
-                    className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-ink"
+                    className="cursor-pointer rounded-lg p-2.5 text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                     aria-label="Clear chat"
                     title="Clear chat"
                   >
@@ -206,7 +206,7 @@ export function AiChatDrawer() {
                 <button
                   type="button"
                   onClick={() => setOpen(false)}
-                  className="rounded-lg p-1.5 text-muted hover:bg-paper hover:text-ink"
+                  className="cursor-pointer rounded-lg p-2.5 text-muted transition-colors hover:bg-paper hover:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   aria-label="Close"
                 >
                   <X className="h-4 w-4" />
@@ -215,39 +215,39 @@ export function AiChatDrawer() {
             </div>
 
             {!user ? (
-              <div className="flex flex-1 flex-col items-center justify-center p-6 text-center">
-                <p className="text-sm text-ink">
+              <div className="flex flex-1 flex-col items-center justify-center gap-5 p-8 text-center">
+                <p className="max-w-xs text-sm leading-relaxed text-ink">
                   Sign in to get start/sit recommendations tailored to your synced league.
                 </p>
-                <Link href="/login?next=/my-team" onClick={() => setOpen(false)} className="mt-4">
+                <Link href="/login?next=/my-team" onClick={() => setOpen(false)}>
                   <Button size="sm">Sign in</Button>
                 </Link>
               </div>
             ) : needsKey || showKeyForm ? (
-              <div className="flex flex-1 flex-col justify-center p-6">
+              <div className="flex flex-1 flex-col justify-center p-8">
                 <h3 className="font-display text-sm font-semibold uppercase tracking-wide text-ink">
                   {user.has_ai_key ? "Update your Gemini API key" : "Add your Gemini API key"}
                 </h3>
-                <p className="mt-1.5 text-xs leading-relaxed text-muted">
+                <p className="mt-2 text-sm leading-relaxed text-muted">
                   Each account uses its own free Google Gemini key, encrypted at rest. Create one at{" "}
                   <a
                     href="https://aistudio.google.com/apikey"
                     target="_blank"
                     rel="noreferrer"
-                    className="text-accent underline"
+                    className="text-accent underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                   >
                     aistudio.google.com
                   </a>
                   .
                 </p>
-                <form onSubmit={handleSaveKey} className="mt-4 space-y-3">
+                <form onSubmit={handleSaveKey} className="mt-6 space-y-4">
                   <input
                     type="password"
                     value={apiKeyInput}
                     onChange={(e) => setApiKeyInput(e.target.value)}
                     placeholder="AIza..."
                     autoComplete="off"
-                    className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                    className="h-11 w-full rounded-lg border border-line bg-surface px-3.5 text-sm text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-paper"
                   />
                   {keyError && (
                     <p className="text-xs text-red-700">{keyError}</p>
@@ -284,20 +284,25 @@ export function AiChatDrawer() {
               </div>
             ) : (
               <>
-                <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                <div className="flex-1 space-y-4 overflow-y-auto p-5">
                   {messages.length === 0 ? (
-                    <div className="space-y-4 pt-4">
-                      <p className="text-sm text-muted">
-                        Ask who to start this week. I&apos;ll check your starters, bench, injuries,
-                        bye weeks, and opponent defense ranks.
-                      </p>
-                      <div className="flex flex-wrap gap-2">
+                    <div className="space-y-5 pt-6">
+                      <div>
+                        <p className="font-display text-sm font-semibold uppercase tracking-wide text-ink">
+                          Ask who to start
+                        </p>
+                        <p className="mt-2 text-sm leading-relaxed text-muted">
+                          I&apos;ll check your starters, bench, injuries, bye weeks, and opponent
+                          defense ranks.
+                        </p>
+                      </div>
+                      <div className="flex flex-wrap gap-2.5">
                         {QUICK_PROMPTS.map((prompt) => (
                           <button
                             key={prompt}
                             type="button"
                             onClick={() => send(prompt)}
-                            className="rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium text-ink transition-colors hover:border-accent/40 hover:bg-accent/5"
+                            className="cursor-pointer rounded-full border border-line bg-surface px-3.5 py-2 text-xs font-medium text-ink transition-colors hover:border-accent/40 hover:bg-accent/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
                           >
                             {prompt}
                           </button>
@@ -309,7 +314,7 @@ export function AiChatDrawer() {
                       <div
                         key={idx}
                         className={cn(
-                          "rounded-xl px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap",
+                          "rounded-2xl px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap",
                           m.role === "user"
                             ? "ml-8 bg-ink text-white"
                             : "mr-4 border border-line bg-surface text-ink",
@@ -320,7 +325,7 @@ export function AiChatDrawer() {
                     ))
                   )}
                   {error && (
-                    <p className="rounded-lg border border-red-600/30 bg-red-50 px-3 py-2 text-xs text-red-800">
+                    <p className="rounded-xl border border-red-600/30 bg-red-50 px-4 py-3 text-xs text-red-800">
                       {error}
                     </p>
                   )}
@@ -332,23 +337,23 @@ export function AiChatDrawer() {
                     e.preventDefault();
                     send(input);
                   }}
-                  className="border-t border-line bg-surface p-3"
+                  className="border-t border-line bg-surface p-4"
                 >
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2.5">
                     <input
                       type="text"
                       value={input}
                       onChange={(e) => setInput(e.target.value)}
                       placeholder="Ask about your lineup…"
                       disabled={streaming}
-                      className="h-10 flex-1 rounded-lg border border-line bg-paper px-3 text-sm text-ink placeholder:text-muted focus:border-accent focus:outline-none"
+                      className="h-11 flex-1 rounded-lg border border-line bg-paper px-3.5 text-sm text-ink placeholder:text-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 focus-visible:ring-offset-surface"
                     />
                     {streaming ? (
-                      <Button type="button" size="sm" variant="outline" onClick={stop}>
+                      <Button type="button" size="sm" variant="outline" onClick={stop} aria-label="Stop">
                         <Square className="h-3.5 w-3.5" />
                       </Button>
                     ) : (
-                      <Button type="submit" size="sm" disabled={!input.trim()}>
+                      <Button type="submit" size="sm" disabled={!input.trim()} aria-label="Send">
                         <Send className="h-3.5 w-3.5" />
                       </Button>
                     )}

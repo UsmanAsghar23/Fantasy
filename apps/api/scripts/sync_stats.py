@@ -2,6 +2,7 @@
 
 Usage (from apps/api with venv active):
   python -m scripts.sync_stats
+  python -m scripts.sync_stats --connections   # also refresh every connected league roster
   python -m scripts.sync_stats --season 2025   # debugging override
 """
 
@@ -10,6 +11,7 @@ import logging
 import sys
 
 from app.db.session import SessionLocal
+from app.services.connections_service import sync_all_connections
 from app.services.sync.nfl_sync import sync_nfl
 
 
@@ -21,6 +23,11 @@ def main() -> None:
         default=None,
         help="Override the current season (debugging only; default comes from Sleeper)",
     )
+    parser.add_argument(
+        "--connections",
+        action="store_true",
+        help="After the NFL sync, refresh every connected Sleeper/ESPN league roster",
+    )
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(name)s: %(message)s")
 
@@ -31,6 +38,8 @@ def main() -> None:
         for key, value in counts.as_dict().items():
             if key != "season":
                 print(f"  {key}={value}")
+        if args.connections:
+            print(f"Refreshed {sync_all_connections(db)} fantasy connection(s)")
         print("Done.")
     except Exception as exc:
         db.rollback()

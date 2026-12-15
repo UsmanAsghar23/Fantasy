@@ -38,7 +38,7 @@ export function WeekWindowChips({
         const raw = e.target.value;
         onChange(raw === "" ? null : Number(raw));
       }}
-      className="h-8 rounded-lg border border-line bg-surface px-2 text-sm text-ink"
+      className="pill-select"
       aria-label="Chart week window"
     >
       <option value="">Full season</option>

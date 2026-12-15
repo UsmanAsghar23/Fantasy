@@ -64,8 +64,9 @@ def get_nfl_state(client: httpx.Client | None = None, *, use_cache: bool = True)
 
 
 def clear_cache() -> None:
-    global _cache
+    global _cache, _db_season_cache
     _cache = None
+    _db_season_cache = None
 
 
 def seasons_to_sync(state: NflState | None = None) -> list[int]:
@@ -73,6 +74,16 @@ def seasons_to_sync(state: NflState | None = None) -> list[int]:
     return [current, current - 1]
 
 
+_DB_SEASON_CACHE_SECONDS = 60 * 10
+_db_season_cache: tuple[float, int] | None = None
+
+
 def current_season(db: Session) -> int:
     """Latest synced season, so request handlers never call Sleeper."""
-    return db.scalar(select(func.max(Game.season))) or fallback_state().season
+    global _db_season_cache
+    if _db_season_cache and time.monotonic() - _db_season_cache[0] < _DB_SEASON_CACHE_SECONDS:
+        return _db_season_cache[1]
+
+    season = db.scalar(select(func.max(Game.season))) or fallback_state().season
+    _db_season_cache = (time.monotonic(), season)
+    return season
