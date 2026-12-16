@@ -51,16 +51,16 @@ function WeekTick({
   const week = payload?.value ?? 0;
   return (
     <g transform={`translate(${x},${y})`}>
-      <text dy={12} textAnchor="middle" fill="#5c5a56" fontSize={11}>
+      <text dy={16} textAnchor="middle" fill="#5c5a56" fontSize={13}>
         {week}
       </text>
       {(byeColors.get(week) ?? []).map((color, i) => (
         <text
           key={color}
-          dy={24 + i * 10}
+          dy={31 + i * 12}
           textAnchor="middle"
           fill={color}
-          fontSize={8}
+          fontSize={10}
           fontWeight={700}
         >
           BYE
@@ -107,11 +107,11 @@ export function TrendChart({
 
   return (
     <div className="flex flex-col">
-      <div className="order-last mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-xs sm:order-first sm:mb-3 sm:mt-0">
+      <div className="order-last mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-sm sm:order-first sm:mb-4 sm:mt-0">
         {lines.length > 1 &&
           lines.map((line) => (
-            <span key={line.id} className="inline-flex items-center gap-1.5 text-ink/80">
-              <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: line.color }} />
+            <span key={line.id} className="inline-flex items-center gap-2 text-ink/80">
+              <span className="h-3 w-3 rounded-full" style={{ backgroundColor: line.color }} />
               {line.name}
             </span>
           ))}
@@ -133,26 +133,26 @@ export function TrendChart({
           No games played in this range yet.
         </p>
       ) : (
-        <div className="h-72 w-full">
+        <div className="h-80 w-full sm:h-[26rem] lg:h-[32rem]">
           <ResponsiveContainer
             width="100%"
             height="100%"
-            initialDimension={{ width: 600, height: 288 }}
+            initialDimension={{ width: 600, height: 320 }}
           >
-            <LineChart data={data} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+            <LineChart data={data} margin={{ top: 12, right: 12, left: 0, bottom: 4 }}>
               <CartesianGrid strokeDasharray="3 3" stroke="#d9d5cc" />
               <XAxis
                 dataKey="week"
                 interval={0}
-                height={24 + maxByes * 10}
+                height={30 + maxByes * 12}
                 tick={(props) => <WeekTick {...props} byeColors={byeColors} />}
               />
-              <YAxis tick={{ fill: "#5c5a56", fontSize: 11 }} width={40} />
+              <YAxis tick={{ fill: "#5c5a56", fontSize: 13 }} width={44} />
               <Tooltip
                 cursor={{ stroke: "#bdb7ab" }}
                 content={({ active, label }) =>
                   active ? (
-                    <div className="rounded-lg border border-line bg-surface px-3 py-2 text-xs shadow-lg">
+                    <div className="rounded-lg border border-line bg-surface px-3.5 py-2.5 text-sm shadow-lg">
                       <p className="mb-1 text-muted">
                         Week {label} · {metricLabel}
                       </p>
@@ -169,7 +169,7 @@ export function TrendChart({
                               {p?.value != null ? p.value : STATUS_TEXT[p?.status ?? "played"]}
                             </span>
                             {p && opponentText(p) && (
-                              <span className="w-14 text-muted">{opponentText(p)}</span>
+                              <span className="w-16 text-muted">{opponentText(p)}</span>
                             )}
                           </p>
                         );
@@ -193,7 +193,7 @@ export function TrendChart({
                             ? {
                                 value: `Season avg ${line.average}`,
                                 fill: "#5c5a56",
-                                fontSize: 11,
+                                fontSize: 13,
                                 position: "insideTopRight",
                               }
                             : undefined
@@ -208,10 +208,10 @@ export function TrendChart({
                   dataKey={line.key}
                   name={line.name}
                   stroke={line.color}
-                  strokeWidth={2.5}
+                  strokeWidth={3}
                   connectNulls={false}
-                  dot={{ r: 3.5, fill: line.color, strokeWidth: 0 }}
-                  activeDot={{ r: 6, strokeWidth: 2, stroke: "#F2F0EB" }}
+                  dot={{ r: 4.5, fill: line.color, strokeWidth: 0 }}
+                  activeDot={{ r: 7, strokeWidth: 2, stroke: "#F2F0EB" }}
                   isAnimationActive
                   animationDuration={700}
                   animationEasing="ease-out"

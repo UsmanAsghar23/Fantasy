@@ -393,7 +393,7 @@ function CompareContent() {
       ) : (
         <div className={cn("transition-opacity duration-200", loading && "opacity-60")}>
           <section className="mt-8 rounded-2xl border border-line bg-surface p-5 sm:p-6">
-            <p className="mb-5 text-xs font-semibold uppercase tracking-[0.14em] text-muted">
+            <p className="mb-5 text-sm font-semibold uppercase tracking-[0.14em] text-muted">
               {shown.season} · {weekWindowLabel(lastN ?? null)}
               {lastN != null ? " (completed)" : ""} · {shown.metric_label}
             </p>
