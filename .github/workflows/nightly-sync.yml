@@ -2,9 +2,10 @@ name: Nightly NFL sync
 
 on:
   schedule:
-    # 11:00 UTC = 6 AM ET in winter (7 AM during daylight time), after nflverse's overnight update.
-    # Daily runs also pick up the NFL's Monday–Wednesday stat corrections.
-    - cron: "0 11 * * *"
+    # ~6 AM ET, after nflverse's overnight update, plus an afternoon backup because GitHub drops
+    # scheduled runs under load (worst on the hour). Daily runs also pick up stat corrections.
+    - cron: "23 10 * * *"
+    - cron: "41 17 * * *"
   workflow_dispatch:
 
 concurrency:
