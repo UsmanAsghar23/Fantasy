@@ -40,7 +40,8 @@ async function request<T>(
   const res = await fetch(`${API_URL}${path}`, {
     ...rest,
     headers: {
-      "Content-Type": "application/json",
+      // Only with a body: on GETs this header forces a CORS preflight round trip.
+      ...(rest.body != null ? { "Content-Type": "application/json" } : {}),
       ...(auth && token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
@@ -68,6 +69,17 @@ async function request<T>(
     return undefined as T;
   }
   return res.json() as Promise<T>;
+}
+
+let warmed = false;
+
+/** Fire-and-forget ping so a sleeping API starts booting before the user needs it. */
+export function warmApi() {
+  if (warmed) return;
+  warmed = true;
+  fetch(`${API_URL}/health`, { cache: "no-store" }).catch(() => {
+    warmed = false;
+  });
 }
 
 const PLAYERS_CACHE_TTL_MS = 45_000;

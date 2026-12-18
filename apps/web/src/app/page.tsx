@@ -6,7 +6,7 @@ import { Reveal } from "@/components/reveal";
 import { Skeleton } from "@/components/skeleton";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/context/auth-context";
-import { ApiError, getMyTeam } from "@/lib/api";
+import { ApiError, getMyTeam, warmApi } from "@/lib/api";
 import type { MyTeam } from "@/types/api";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -23,6 +23,10 @@ export default function Home() {
   const { user, loading: authLoading } = useAuth();
   const [team, setTeam] = useState<MyTeam | null>(null);
   const [teamError, setTeamError] = useState<string | null>(null);
+
+  useEffect(() => {
+    warmApi();
+  }, []);
 
   useEffect(() => {
     if (authLoading || !user) {

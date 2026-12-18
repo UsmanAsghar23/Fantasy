@@ -50,3 +50,18 @@ jobs:
 
       - name: Sync
         run: python -m scripts.sync_stats --connections
+
+      - name: Refresh prerendered Players page
+        continue-on-error: true
+        env:
+          SITE_URL: https://web-xi-brown-65.vercel.app
+          REVALIDATE_SECRET: ${{ secrets.REVALIDATE_SECRET }}
+        run: |
+          if [ -z "$REVALIDATE_SECRET" ]; then
+            echo "::warning::REVALIDATE_SECRET is not set; Players page refreshes on its 6-hour timer only."
+            exit 0
+          fi
+          curl -fsS -X POST -H "Authorization: Bearer $REVALIDATE_SECRET" "$SITE_URL/api/revalidate"
+          # The first visit after revalidating rebuilds the page in the background; make that us.
+          sleep 2
+          curl -fsS -o /dev/null "$SITE_URL/players"
