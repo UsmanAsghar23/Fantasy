@@ -1,289 +1,227 @@
-# Fantasy Football Analytics
+# Fantasy Analytics
 
-NFL fantasy football analytics platform, using nflverse data.
+[![CI](https://github.com/UsmanAsghar23/Fantasy/actions/workflows/ci.yml/badge.svg)](https://github.com/UsmanAsghar23/Fantasy/actions/workflows/ci.yml)
 
-| Layer | Stack |
-|-------|--------|
-| Frontend | Next.js 16, React, Tailwind |
-| Backend | FastAPI, SQLAlchemy, Alembic |
+NFL fantasy football analytics for weekly start/sit decisions, player comparisons and matchups,
+built on [nflverse](https://github.com/nflverse) stats and your own Sleeper or ESPN league.
+
+**Live site:** [fantasy-two-vert.vercel.app](https://fantasy-two-vert.vercel.app)
+
+## Features
+
+- **Players**: every player on a current NFL roster, ranked by this season's PPR points, with
+  search, position filters, game logs and injury status.
+- **Compare**: up to four players week by week on one chart, across 13 stats (PPR, half PPR,
+  standard, targets, yards, touchdowns and more). The URL holds the full state, so comparisons
+  are shareable.
+- **Matchups**: every defense ranked by fantasy points allowed to each position, shown as an
+  easy / middle / tough rating next to each player's upcoming opponent.
+- **My Team**: connect a Sleeper or ESPN league (public or private) to see your roster, guide
+  scores and start/sit suggestions, plus a watch list of players outside your roster.
+
+### How start/sit works
+
+Each player gets a transparent guide score:
+
+```
+0.5 × last-3-game average + 0.3 × season average + 0.2 × matchup-adjusted average
+```
+
+My Team suggests "Consider starting X over Y" when an eligible bench player beats a starter by
+at least 10% (FLEX and SUPER_FLEX aware). Players on bye, Out or IR score 0.
+
+## Tech stack
+
+| Layer | Technology |
+|---|---|
+| Web | Next.js 16 (App Router), React 19, Tailwind CSS 4, Recharts |
+| API | FastAPI, SQLAlchemy 2, Alembic, Python 3.12 |
 | Database | PostgreSQL 16 |
-| Auth | Google OAuth → API JWT |
-| Deploy | Vercel (web), Docker (API), Neon/RDS (DB) |
+| Data | nflverse via `nflreadpy`, Sleeper API, ESPN API |
+| Auth | Google sign-in, exchanged for an API-issued JWT |
+| Hosting | Vercel (web), Render (API, Docker), Neon (Postgres), GitHub Actions (CI and daily sync) |
 
-## Quick start (Docker)
+```mermaid
+flowchart LR
+  Browser --> Web["Next.js on Vercel"]
+  Browser --> API["FastAPI on Render"]
+  Web -- "prerenders Players page" --> API
+  API --> DB[("Postgres on Neon")]
+  Sync["Daily sync (GitHub Actions)"] --> DB
+  Sync -- "nflverse, Sleeper, ESPN" --> Sources(("Data sources"))
+```
+
+## Getting started
+
+**Requirements:** Docker, Node.js 20+, and a Google OAuth client
+([setup below](#google-sign-in)).
 
 ```bash
-cp .env.example .env
-# Edit JWT_SECRET, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET
-# For ESPN private leagues: set CONNECTION_ENCRYPTION_KEY (Fernet; see .env.example)
+# 1. API, database and daily sync scheduler
+cp .env.example .env        # fill in JWT_SECRET and the Google values
+make up                     # first start loads the current season (takes a few minutes)
+make sync-logs              # watch the first sync finish
 
-make up          # postgres + api + sync (the first start loads the current season)
-# API: http://localhost:8000/docs
-# DB: localhost:5432
-make sync-logs   # watch the first sync finish
-
+# 2. Web app
 cp apps/web/.env.local.example apps/web/.env.local
-# Set NEXT_PUBLIC_GOOGLE_CLIENT_ID and NEXT_PUBLIC_API_URL=http://localhost:8000
 cd apps/web && npm install && npm run dev
-# Web: http://localhost:3000
 ```
 
-## Project layout
+- Web: http://localhost:3000
+- API docs (Swagger): http://localhost:8000/docs
 
-```
-Fantasy/
-├── apps/
-│   ├── api/                 # FastAPI + Alembic + ETL scripts
-│   └── web/                 # Next.js
-├── docker/
-│   └── docker-compose.yml   # postgres + api + sync (daily scheduler)
-├── .github/workflows/ci.yml
-├── Makefile
-└── README.md
-```
-
-## API endpoints
-
-| Method | Path | Auth |
-|--------|------|------|
-| GET | `/health` | No |
-| GET | `/players?q=&position=&include_inactive=` | No |
-| GET | `/players/compare?ids=a,b[,c,d]&metric=&season=&last_n=` | No |
-| GET | `/players/{id}` | No |
-| GET | `/players/{id}/analytics?metric=fpts_ppr` | No |
-| POST | `/auth/sync` | No |
-| GET | `/auth/me` (includes `default_scoring`) | Bearer |
-| GET | `/connections` | Bearer |
-| POST | `/connections/sleeper/lookup` | Bearer |
-| POST | `/connections/sleeper` | Bearer |
-| POST | `/connections/{id}/sync` · `/activate` · `DELETE /connections/{id}` | Bearer |
-| GET | `/me/team` | Bearer |
-| GET/POST/DELETE | `/me/targets/{player_id}` | Bearer |
-
-### Compare players
-
-`GET /players/compare` takes 1–4 comma-separated player ids (anything else is a 400; an unknown
-id is a 404 naming it). `metric` is one of `fpts_ppr` (default), `fpts_half`, `fpts_std`,
-`targets`, `receptions`, `receiving_yards`, `carries`, `rushing_yards`, `passing_yards`,
-`passing_tds`, `rushing_tds`, `receiving_tds`, `fg_made`. `season` defaults to the current season;
-`last_n` keeps only the last N completed weeks.
-
-Each player gets one point per regular-season week with a `status`:
-
-- `played`: has a game log (`value` is null if the stat doesn't apply, e.g. receptions for a DST);
-- `bye`: their team has no game that week;
-- `dnp`: their team played, but they have no log;
-- `upcoming`: the game hasn't been played yet.
-
-Plus `season_avg` and `last3_avg` (per played game), position rank for the metric, bye week,
-injury status, and the next opponent with its rank vs the player's position. Statuses use the
-player's current team, so a mid-season trade can show the old team's weeks as `dnp`.
-
-In the web app, `/compare?ids=a,b,c&metric=fpts_half&season=2025&last_n=5` keeps all state in the
-URL, so links are shareable. Players can be added from the search box (max 4), the "Compare"
-button on a player page, or the checkboxes on the players list. The metric defaults to the
-signed-in user's `default_scoring` (from their active connected league, otherwise `ppr`).
-
-### My Team (Sleeper + ESPN)
-
-Signed-in users can connect a league on `/my-team`:
-
-- **Sleeper** — look up a public username, pick a league, sync roster by `players.sleeper_id`.
-- **ESPN** — enter a league id (and `espn_s2` / `SWID` cookies for private leagues), pick your
-  team, sync by `players.espn_id` (D/ST by team abbreviation). Cookies are Fernet-encrypted at
-  rest with `CONNECTION_ENCRYPTION_KEY` and never returned by the API. If ESPN rejects cookies on
-  re-sync, the connection is marked `needs_reauth` and My Team prompts for fresh cookies.
-
-Unmatched ids (IDP, etc.) are reported, not fatal. `/auth/me` returns the active league's scoring
-as `default_scoring`. Re-sync from the page or via the daily Docker scheduler (after the nflverse
-sync). Former watchlist rows live in `user_targets` under Targets on My Team; `/watchlist`
-redirects there.
-
-### Decision tools
-
-- **Matchups** — `GET /matchups/defense-vs-position?position=WR&scoring=ppr` ranks all 32 defenses.
-  Next-opponent rank is colored on player pages, compare, and My Team (red = tough 1–8,
-  amber = middle, green = easy 25–32).
-- **Start/sit** — My Team shows a transparent guide score
-  (`0.5×last3 + 0.3×season + 0.2×matchup-adjusted`) and “Consider starting X over Y” when an
-  eligible bench player beats a starter by ≥ 10% (FLEX / SUPER_FLEX aware). Bye and Out/IR score 0.
-
-## Local development (without Docker API)
+### Running the API without Docker
 
 ```bash
 docker compose -f docker/docker-compose.yml up -d postgres
-
-cd apps/api && source .venv/bin/activate
+cd apps/api
+python3.12 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 alembic upgrade head
 uvicorn app.main:app --reload --port 8000
+python -m scripts.sync_stats   # load stats once
 ```
 
-## ETL
+## Configuration
+
+### API (`.env` locally, Render in production)
+
+| Variable | Required | Purpose |
+|---|---|---|
+| `DATABASE_URL` | Yes | Postgres connection string |
+| `JWT_SECRET` | Yes | Signs session tokens; use a long random value |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Yes | Verifies Google sign-in |
+| `CORS_ORIGINS` | Yes | Comma-separated web origins allowed to call the API |
+| `CONNECTION_ENCRYPTION_KEY` | For ESPN | Encrypts stored ESPN cookies. Never change it once leagues are connected |
+| `GEMINI_API_KEY` / `GEMINI_MODEL` | No | AI start/sit assistant (in progress, see [Roadmap](#roadmap)) |
+| `JWT_EXPIRE_MINUTES` | No | Session length, default 7 days |
+
+### Web (`apps/web/.env.local` locally, Vercel in production)
+
+| Variable | Purpose |
+|---|---|
+| `NEXT_PUBLIC_API_URL` | Base URL of the API |
+| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | Same client ID as the API |
+| `REVALIDATE_SECRET` | Production only: lets the daily sync refresh the prerendered Players page |
+
+### Google sign-in
+
+1. In [Google Cloud Console](https://console.cloud.google.com/apis/credentials), create an OAuth
+   client of type **Web application**.
+2. Under **Authorized JavaScript origins**, add `http://localhost:3000` and your production URL.
+   Redirect URIs aren't needed.
+3. Put the client ID and secret in `.env`, and the client ID in `apps/web/.env.local`.
+
+## Data and sync
+
+Stats come from nflverse, which updates overnight. A sync covers the current and previous season
+and:
+
+- loads current NFL rosters (QB, RB, WR, TE, K, plus one DST per team) and matches players to
+  Sleeper and ESPN IDs; players who leave a roster are marked inactive, never deleted
+- upserts schedules, weekly game logs and season totals, with standard, half-PPR and PPR points
+- recomputes defense-vs-position rankings
+- with `--connections`, refreshes every connected Sleeper and ESPN roster
+
+Every write is an upsert, so re-running a sync is always safe.
+
+| Where | How it runs |
+|---|---|
+| Local | The `sync` Docker service runs daily at 6:00 AM Eastern, and on startup if the season has no data |
+| Production | [`nightly-sync.yml`](.github/workflows/nightly-sync.yml) runs twice daily, then refreshes the Players page. Start it manually from the Actions tab at any time |
 
 ```bash
-make sync         # run once now, inside the sync container
-make sync-logs    # follow the scheduler's logs
-make sync-local   # run once with the local venv instead of Docker
-# or: cd apps/api && python -m scripts.sync_stats [--season 2025]   # override for debugging
+make sync         # run once inside Docker
+make sync-local   # run once with the local virtualenv
+cd apps/api && python -m scripts.sync_stats --season 2025   # specific season, for debugging
 ```
 
-### Scheduled sync
+## Testing
 
-`make up` starts a `sync` service (`python -m scripts.scheduler`) built from the API image. It:
-
-- runs the sync every day at **6:00 AM America/New_York**;
-- runs once at startup if the database has no game logs for the current season yet;
-- logs start, finish, counts and the next scheduled run time. A failed run is logged and the
-  scheduler keeps going.
-
-`sync` waits for the API container to be healthy, so migrations (`alembic upgrade head`, run by
-the API entrypoint) are always applied first. The Sleeper player cache lives in the `sync_cache`
-volume, so restarts and `make sync` still fetch it at most once a day. The service runs the code
-baked into the image: after changing sync code, run `make up` again to rebuild it.
-
-Before the current season has any games, the startup check stays true, so each container restart
-re-runs the sync. That's harmless, because the sync is idempotent.
-
-#### Alternative: GitHub Actions cron
-
-Only use this if the database is reachable from the public internet (hosted Postgres such as
-Neon or RDS). It can't reach a database that only lives in local Docker. Add `DATABASE_URL` as a
-repository secret, then save this as `.github/workflows/sync.yml` (not included in the repo):
-
-```yaml
-name: NFL sync
-on:
-  schedule:
-    - cron: "0 11 * * *"   # 6:00 AM EST / 7:00 AM EDT (cron is UTC)
-  workflow_dispatch:
-jobs:
-  sync:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/api
-    env:
-      DATABASE_URL: ${{ secrets.DATABASE_URL }}
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-          cache: pip
-          cache-dependency-path: apps/api/requirements.txt
-      - run: pip install -r requirements.txt
-      - run: alembic upgrade head
-      - run: python -m scripts.sync_stats
-```
-
-### What a sync does
-
-The sync covers the current season and last season. The current season comes from
-Sleeper's `/v1/state/nfl` (falling back to: September or later → this year, otherwise last year).
-Each run:
-
-- Loads players from nflverse **current-season rosters** (each team's latest roster week) at
-  QB/RB/WR/TE/K, plus one **DST** per team. Cut and retired players are skipped; anyone no longer
-  on a roster is marked `is_active = false` (never deleted).
-- Fills missing Sleeper ids and injury status from Sleeper's player list, cached in
-  `apps/api/.cache/` and fetched at most once per day.
-- Upserts the schedule (`games`, used for bye weeks and next opponent), weekly game logs and
-  season stats. Every log and season row gets `fpts_std`, `fpts_half` and `fpts_ppr`
-  (kickers and DST use standard scoring, see `app/services/scoring.py`).
-- Recomputes `defense_vs_position`: fantasy points each defense allows per game to each position,
-  ranked 1 = fewest allowed.
-
-Re-running is safe: everything is an upsert, so counts stay the same and nothing duplicates.
-
-## Auth setup
-
-1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → OAuth **Web client**
-2. Authorized JavaScript origins: `http://localhost:3000` (add production URL later)
-3. Copy credentials to root `.env` and `apps/web/.env.local`
-
-## Upload 7 — Deploy and CI
-
-### CI (GitHub Actions)
-
-On push/PR to `main`:
-
-- **API:** Ruff lint, pytest (Postgres service), migration check
-- **Web:** ESLint, `next build`
-- **Docker:** API image build
-
-Run locally:
+CI runs on every push and pull request to `main`: Ruff and pytest for the API (against a real
+Postgres), ESLint and a production build for the web app, and a Docker image build.
 
 ```bash
-# Create test DB once
-docker exec -it fantasy-postgres psql -U fantasy -c "CREATE DATABASE fantasy_test;"
-
-make test-api   # or: cd apps/api && pytest
+docker exec -it fantasy-postgres psql -U fantasy -c "CREATE DATABASE fantasy_test;"  # once
+make test-api
 make test-web
 make lint
 ```
 
-### Deploy frontend (Vercel)
+## Deployment
 
-1. Import repo; set **Root Directory** to `apps/web`
-2. Environment variables:
+| Piece | Setup |
+|---|---|
+| **Web (Vercel)** | Import the repo with root directory `apps/web` and set the web variables above |
+| **API (Render)** | [`render.yaml`](render.yaml) builds `apps/api/Dockerfile`; migrations run on every start. Set the API variables in the Render dashboard |
+| **Database (Neon)** | Any hosted Postgres works. Use its connection string as `DATABASE_URL` |
+| **Daily sync** | Add repository secrets `PROD_DATABASE_URL`, `CONNECTION_ENCRYPTION_KEY` and `REVALIDATE_SECRET` (same values as on Render and Vercel) |
+| **Keep-alive** | Render's free plan sleeps after about 15 idle minutes. An uptime monitor (for example UptimeRobot) requesting `/health` every 5 minutes keeps it awake |
 
-| Variable | Example |
-|----------|---------|
-| `NEXT_PUBLIC_API_URL` | `https://api.yourdomain.com` |
-| `NEXT_PUBLIC_GOOGLE_CLIENT_ID` | `....apps.googleusercontent.com` |
+Never commit secrets: set them in the Vercel, Render and GitHub dashboards.
 
-3. Add production URL to Google OAuth authorized origins
+## Project structure
 
-### Deploy API (Docker)
-
-Build and run anywhere (Railway, Fly.io, ECS, etc.):
-
-```bash
-docker build -t fantasy-api apps/api
-docker run -p 8000:8000 \
-  -e DATABASE_URL=postgresql://user:pass@host:5432/fantasy \
-  -e JWT_SECRET=... \
-  -e GOOGLE_CLIENT_ID=... \
-  -e GOOGLE_CLIENT_SECRET=... \
-  -e CORS_ORIGINS=https://your-app.vercel.app \
-  fantasy-api
+```
+Fantasy/
+├── apps/
+│   ├── api/
+│   │   ├── app/          # FastAPI routers, services, models, schemas
+│   │   ├── alembic/      # database migrations
+│   │   ├── scripts/      # sync CLI and scheduler
+│   │   └── tests/
+│   └── web/
+│       └── src/          # Next.js pages, components, API client
+├── docker/               # docker-compose: postgres, api, sync
+├── .github/workflows/    # CI and nightly sync
+├── render.yaml
+└── Makefile
 ```
 
-Or use `docker compose -f docker/docker-compose.yml up -d` with production `.env`.
+## API reference
 
-On **Render free**, the API sleeps after ~15 minutes idle (slow first request).
-[`.github/workflows/keep-warm.yml`](.github/workflows/keep-warm.yml) pings `/health` every 12 minutes to reduce spin-down. Always-on requires a paid Render plan.
+Interactive docs are served at `/docs` on any running API.
 
-### Database (production)
+| Method | Path | Auth |
+|---|---|---|
+| GET | `/players?q=&position=&page=&page_size=` | – |
+| GET | `/players/{id}` · `/players/{id}/analytics` | – |
+| GET | `/players/compare?ids=a,b,c,d&metric=&season=&last_n=` | – |
+| GET | `/matchups/defense-vs-position?position=&scoring=` | – |
+| POST | `/auth/sync` (Google ID token → JWT) | – |
+| GET | `/auth/me` | Bearer |
+| GET · POST · DELETE | `/connections`, `/connections/sleeper`, `/connections/espn`, `/connections/{id}/sync` | Bearer |
+| GET | `/me/team` | Bearer |
+| GET · POST · DELETE | `/me/targets/{player_id}` | Bearer |
+| PUT · DELETE | `/me/ai-key` (in progress) | Bearer |
+| POST | `/ai/chat` (in progress; streams server-sent events) | Bearer |
 
-Use managed Postgres ([Neon](https://neon.tech), AWS RDS, etc.). Set `DATABASE_URL` on the API. Run migrations once:
+## Roadmap
 
-```bash
-cd apps/api && alembic upgrade head
-```
+### Features
 
-Fresh stats come from the `sync` service in docker compose, or from the GitHub Actions cron
-alternative under [Scheduled sync](#scheduled-sync).
+- [ ] **AI start/sit assistant**: chat about lineup decisions with answers grounded in your
+      synced roster (Google Gemini). The chat drawer and API endpoint are scaffolded but not
+      finished
+- [ ] **Yahoo leagues**: needs a Yahoo OAuth app and sign-in flow (Sleeper and ESPN are done)
+- [ ] **Weekly projections**: projected points alongside actual stats, feeding the start/sit score
+- [ ] **Custom league scoring**: use each league's exact scoring rules instead of the nearest
+      preset (PPR, half PPR or standard)
+- [ ] **IDP support**: individual defensive players (currently reported as unmatched on sync)
+- [ ] **Sortable tables**: sort the Players and Compare tables by any column
+- [ ] **Shareable Players filters**: keep search, position and page in the URL, like Compare does
 
-### Production checklist
+### Cleanup and quality
 
-- [ ] Strong `JWT_SECRET` (not the dev default)
-- [ ] `CONNECTION_ENCRYPTION_KEY` set if ESPN connections are enabled
-- [ ] `CORS_ORIGINS` set to your Vercel URL only
-- [ ] Google OAuth origins + redirect URIs include production domains
-- [ ] `DATABASE_URL` uses SSL in production
-- [ ] ETL cron for fresh stats
-- [ ] Secrets in platform env (Vercel/Railway), never committed
+- [ ] Remove the unused waivers API (router, service, schema and tests); the web page is gone
+- [ ] Rename `middleware.ts` to `proxy.ts` (Next.js 16 deprecation)
+- [ ] Update GitHub Actions (`actions/checkout`, `actions/setup-python`) to releases built for
+      Node 24
+- [ ] Add front-end tests (component tests and an end-to-end smoke test of the main pages)
 
-## Feature roadmap (all uploads complete)
+## Credits
 
-| Upload | Feature |
-|--------|---------|
-| 1 | Monorepo scaffold |
-| 2 | Database schema |
-| 3 | ETL + player API |
-| 4 | Auth + Sleeper My Team |
-| 5 | Web UI |
-| 6 | Analytics + charts |
-| 7 | CI + Docker + deploy docs |
+Stats from [nflverse](https://github.com/nflverse); player data and league rosters from
+[Sleeper](https://sleeper.com) and ESPN. Not affiliated with the NFL, Sleeper or ESPN.
+
+© 2026 Usman Asghar. All rights reserved.
